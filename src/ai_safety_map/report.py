@@ -53,6 +53,17 @@ def render_report(connection: sqlite3.Connection) -> str:
         ORDER BY COALESCE(a.published_at, a.retrieved_at) DESC, a.title, tc.topic_id
         """
     ).fetchall()
+    accepted_statements = connection.execute(
+        """
+        SELECT es.id, es.statement_type, es.statement_text, es.source_locator,
+               es.review_summary, es.reviewer, es.reviewed_at, a.canonical_url, a.url,
+               a.title, es.model_version, es.method, es.result, es.limitations
+        FROM evidence_statements AS es
+        JOIN articles AS a ON a.url = es.article_url
+        WHERE es.review_status = 'accepted' AND es.is_current = 1
+        ORDER BY COALESCE(a.published_at, a.retrieved_at) DESC, es.id
+        """
+    ).fetchall()
     rejected_count = connection.execute(
         "SELECT COUNT(*) FROM topic_candidates WHERE review_status = 'rejected'"
     ).fetchone()[0]
@@ -112,6 +123,36 @@ def render_report(connection: sqlite3.Connection) -> str:
             )
     else:
         lines.append("- No accepted assessments yet.")
+    lines.extend(["", "## Reviewed evidence statements", ""])
+    if accepted_statements:
+        for (
+            statement_id, statement_type, text, locator, summary, reviewer,
+            reviewed_at, canonical, url, title, model_version, method, result,
+            limitations,
+        ) in accepted_statements:
+            citation = canonical or url
+            if locator and locator.startswith("page:"):
+                citation += f"#page={locator.split(':', 1)[1]}"
+            lines.extend(
+                [
+                    f"### [{statement_type}: {title}]({citation})",
+                    f"- Evidence statement: #{statement_id}",
+                    f"- Reviewed by: {reviewer} on {reviewed_at}",
+                    f'- Source text: "{text}"',
+                    f"- Review summary: {summary}",
+                ]
+            )
+            if model_version:
+                lines.append(f"- Model/system version: {model_version}")
+            if method:
+                lines.append(f"- Method: {method}")
+            if result:
+                lines.append(f"- Result: {result}")
+            if limitations:
+                lines.append(f"- Limitations: {limitations}")
+            lines.append("")
+    else:
+        lines.append("- No accepted evidence statements yet.")
     lines.extend(["", "## Rejected candidates", ""])
     lines.append(f"- {rejected_count} candidate tags rejected; excluded from findings.")
     lines.extend(["", "## Indexed articles", ""])

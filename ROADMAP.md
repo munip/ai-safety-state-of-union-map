@@ -48,10 +48,14 @@ The next planned phase is structured extraction of attributable evidence stateme
 
 ### Phase 3 — Claim and observation extraction
 
+**Status: Complete.** Added deterministic sentence-level candidates for publisher claims, measurements, external critiques, and policy commitments. Candidates retain exact offsets/page locations, evidence stream, source date, model version, and taxonomy version; reviewers can accept/reject and annotate method, result, and limitations. A labeled evaluation set reports precision/recall/F1; extracted statements remain unpublished until reviewed.
+
 - Extract atomic, attributable statements with source spans, dates, subject/model/version, method, result, limitations, and evidence stream.
 - Initially present machine-generated extraction for human review; store reviewer decision and taxonomy version.
 - Separate a publisher's assertion, an observed measurement, an external critique, and a policy commitment. Do not merge conflicting sources into one unqualified fact.
 - Add focused evaluation sets and measure extraction precision/recall before allowing automatic publication.
+
+The next planned phase is to normalize evidence, taxonomy tags, model lineage, and reviewed relationships in the relational store.
 
 ### Phase 4 — Temporal data and relationships
 

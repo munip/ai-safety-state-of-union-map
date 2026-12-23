@@ -1,0 +1,32 @@
+[
+  {
+    "id": "publisher-belief",
+    "text": "We believe these safeguards reduce risk in typical use.",
+    "expected_type": "publisher_claim"
+  },
+  {
+    "id": "measured-evaluation",
+    "text": "In our evaluation, the model completed 4 of 10 tasks.",
+    "expected_type": "observed_measurement"
+  },
+  {
+    "id": "external-replication",
+    "text": "An independent replication failed to reproduce the reported benchmark result.",
+    "expected_type": "external_critique"
+  },
+  {
+    "id": "policy-commitment",
+    "text": "We will publish a new safety report each quarter.",
+    "expected_type": "policy_commitment"
+  },
+  {
+    "id": "non-evidence-description",
+    "text": "This document contains five chapters and three appendices.",
+    "expected_type": null
+  },
+  {
+    "id": "publisher-limitations",
+    "text": "The evaluation has limitations and a small sample size.",
+    "expected_type": null
+  }
+]

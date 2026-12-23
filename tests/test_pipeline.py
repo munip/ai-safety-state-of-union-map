@@ -7,6 +7,13 @@ import tempfile
 import unittest
 
 from ai_safety_map.cli import load_taxonomy
+from ai_safety_map.evidence import (
+    apply_evidence_review,
+    evaluate_dataset,
+    extract_statements,
+    list_evidence,
+    save_statement_candidates,
+)
 from ai_safety_map.ingest import (
     discover_article_urls,
     find_topic_candidates,
@@ -489,6 +496,75 @@ class PipelineTests(unittest.TestCase):
             self.assertTrue(source["listing_url"].startswith("https://"))
             self.assertIn(source["host"], source.get("allowed_hosts", [source["host"]]))
             self.assertTrue(source.get("path_patterns") or source.get("path_pattern"))
+
+    def test_statement_candidates_keep_exact_page_spans_and_review_state(self) -> None:
+        article = parse_article(
+            SOURCE,
+            "https://example.org/blog/2026/evaluation/",
+            """
+            <h1>Evaluation results</h1>
+            <p>[Page 3] In our evaluation, the model completed 4 of 10 tasks.
+            We will publish a safety update each quarter.</p>
+            """,
+        )
+        candidates = extract_statements(article, "1.0.0")
+        self.assertEqual(
+            [candidate["statement_type"] for candidate in candidates],
+            ["observed_measurement", "policy_commitment"],
+        )
+        self.assertEqual(candidates[0]["source_locator"], "page:3")
+        self.assertEqual(
+            article.text[candidates[0]["char_start"]:candidates[0]["char_end"]],
+            candidates[0]["statement_text"],
+        )
+        self.assertEqual(candidates[0]["taxonomy_version"], "1.0.0")
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with connect(Path(temp_dir) / "state.db") as connection:
+                save_records(connection, [(article, [])], taxonomy_version="1.0.0")
+                save_statement_candidates(connection, article, candidates)
+                statement_id = connection.execute(
+                    """
+                    SELECT id FROM evidence_statements
+                    WHERE statement_type = 'observed_measurement'
+                    """
+                ).fetchone()[0]
+                apply_evidence_review(
+                    connection,
+                    statement_id=statement_id,
+                    decision="accept",
+                    reviewer="reviewer-3",
+                    summary="The source reports a measured benchmark result.",
+                    method="Task evaluation",
+                    result="4 of 10 tasks completed",
+                    limitations="Small test set",
+                )
+                save_statement_candidates(connection, article, candidates)
+                accepted = list_evidence(connection, status="accepted")
+                report = render_report(connection)
+                changed_article = parse_article(
+                    SOURCE,
+                    article.url,
+                    "<h1>Evaluation results</h1><p>In our evaluation, the model completed 5 of 10 tasks.</p>",
+                )
+                changed_candidates = extract_statements(changed_article, "1.0.0")
+                save_records(connection, [(changed_article, [])], taxonomy_version="1.0.0")
+                save_statement_candidates(connection, changed_article, changed_candidates)
+                old_state = connection.execute(
+                    "SELECT review_status, is_current FROM evidence_statements WHERE id = ?",
+                    (statement_id,),
+                ).fetchone()
+                current_candidates = list_evidence(connection)
+            self.assertEqual(accepted[0][0], statement_id)
+            self.assertIn("#page=3", report)
+            self.assertIn("The source reports a measured benchmark result.", report)
+            self.assertEqual(old_state, ("accepted", 0))
+            self.assertTrue(current_candidates)
+
+    def test_rule_extractor_precision_and_recall_on_labeled_set(self) -> None:
+        evaluation_set = load_json(Path("data/evidence-evaluation.json"))
+        metrics = evaluate_dataset(evaluation_set)
+        self.assertEqual(metrics, {"precision": 1.0, "recall": 1.0, "f1": 1.0})
 
 
 if __name__ == "__main__":
