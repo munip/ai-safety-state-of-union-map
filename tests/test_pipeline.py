@@ -27,7 +27,19 @@ from ai_safety_map.ingest import (
 )
 from ai_safety_map.report import render_report
 from ai_safety_map.review import apply_review, list_reviews
-from ai_safety_map.storage import connect, save_records
+from ai_safety_map.relationships import (
+    create_model_lineage,
+    create_model_release,
+    create_relationship,
+    review_model_lineage,
+    review_relationship,
+)
+from ai_safety_map.storage import (
+    connect,
+    save_records,
+    save_source_metadata,
+    save_taxonomy,
+)
 
 
 SOURCE = {
@@ -375,14 +387,24 @@ class PipelineTests(unittest.TestCase):
                 save_records(connection, [(article, candidates)], taxonomy_version="1.0.1")
                 review = connection.execute(
                     """
-                    SELECT review_status, taxonomy_version, review_summary, reviewed_by
+                    SELECT review_status, taxonomy_version, review_summary, reviewed_by,
+                           reviewed_hash
                     FROM topic_candidates WHERE article_url = ? AND topic_id = 'oversight'
                     """,
                     (article.url,),
                 ).fetchone()
                 report = render_report(connection)
                 queue = list_reviews(connection)
-            self.assertEqual(review, ("accepted", "1.0.1", "The article evaluates human oversight.", "reviewer-1"))
+            self.assertEqual(
+                review,
+                (
+                    "accepted",
+                    "1.0.0",
+                    "The article evaluates human oversight.",
+                    "reviewer-1",
+                    article.content_hash,
+                ),
+            )
             self.assertIn("The article evaluates human oversight.", report)
             self.assertEqual(queue, [])
 
@@ -416,6 +438,280 @@ class PipelineTests(unittest.TestCase):
                 )
             self.assertEqual(states["oversight"], "rejected")
             self.assertEqual(states["interpretability"], "accepted")
+
+    def test_topic_review_becomes_stale_when_source_content_changes(self) -> None:
+        original = parse_article(
+            SOURCE,
+            "https://example.org/blog/2026/monitoring/",
+            "<h1>Monitoring</h1><p>Human oversight is measured.</p>",
+        )
+        original_candidates = find_topic_candidates(original.text, TAXONOMY)
+        changed = parse_article(
+            SOURCE,
+            original.url,
+            "<h1>Monitoring</h1><p>Human oversight is evaluated differently.</p>",
+        )
+        changed_candidates = find_topic_candidates(changed.text, TAXONOMY)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with connect(Path(temp_dir) / "state.db") as connection:
+                save_records(connection, [(original, original_candidates)], "1.0.0")
+                apply_review(
+                    connection,
+                    article_url=original.url,
+                    topic_id="oversight",
+                    decision="accept",
+                    reviewer="reviewer-4",
+                    summary="The original version reports a measurement.",
+                    excerpt=None,
+                    taxonomy=TAXONOMY,
+                    taxonomy_version="1.0.0",
+                )
+                save_records(connection, [(changed, changed_candidates)], "1.0.1")
+                stale_reviews = list_reviews(
+                    connection,
+                    status="accepted",
+                    include_stale=True,
+                )
+                current_reviews = list_reviews(connection, status="accepted")
+                report = render_report(connection)
+            self.assertEqual(len(stale_reviews), 1)
+            self.assertEqual(stale_reviews[0][9], "accepted")
+            self.assertFalse(stale_reviews[0][15])
+            self.assertEqual(current_reviews, [])
+            self.assertNotIn("The original version reports a measurement.", report)
+
+    def test_normalized_source_taxonomy_assessment_and_review_history(self) -> None:
+        article = parse_article(
+            SOURCE,
+            "https://example.org/blog/2026/monitoring/",
+            "<h1>Monitoring</h1><p>Human oversight is measured.</p>",
+        )
+        candidates = find_topic_candidates(article.text, TAXONOMY)
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with connect(Path(temp_dir) / "state.db") as connection:
+                save_source_metadata(connection, SOURCE)
+                save_taxonomy(connection, "1.0.0", TAXONOMY, "2026-01-01")
+                save_records(connection, [(article, candidates)], "1.0.0")
+                apply_review(
+                    connection,
+                    article_url=article.url,
+                    topic_id="oversight",
+                    decision="accept",
+                    reviewer="reviewer-1",
+                    summary="The source evaluates oversight.",
+                    excerpt=None,
+                    taxonomy=TAXONOMY,
+                    taxonomy_version="1.0.0",
+                    confidence=0.8,
+                )
+                normalized = connection.execute(
+                    """
+                    SELECT s.name, tv.effective_date, ta.review_status, ta.reviewer,
+                           ta.confidence, ta.reviewed_hash
+                    FROM sources AS s
+                    JOIN taxonomy_versions AS tv ON tv.version = '1.0.0'
+                    JOIN topic_assessments AS ta ON ta.taxonomy_version = tv.version
+                    WHERE s.id = ?
+                    """,
+                    (SOURCE["id"],),
+                ).fetchone()
+                event_count = connection.execute(
+                    "SELECT COUNT(*) FROM review_events WHERE subject_type = 'topic'"
+                ).fetchone()[0]
+            self.assertEqual(
+                normalized,
+                (
+                    "Example Lab",
+                    "2026-01-01",
+                    "accepted",
+                    "reviewer-1",
+                    0.8,
+                    article.content_hash,
+                ),
+            )
+            self.assertEqual(event_count, 1)
+
+    def test_reviewed_relationship_and_lineage_preserve_original_rationale(self) -> None:
+        first = parse_article(
+            SOURCE,
+            "https://example.org/blog/2026/first/",
+            "<h1>First</h1><p>In our evaluation, the model completed 4 of 10 tasks.</p>",
+        )
+        second = parse_article(
+            SOURCE,
+            "https://example.org/blog/2026/second/",
+            "<h1>Second</h1><p>In our evaluation, the model completed 5 of 10 tasks.</p>",
+        )
+        first_candidates = extract_statements(first, "1.0.0")
+        second_candidates = extract_statements(second, "1.0.0")
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with connect(Path(temp_dir) / "state.db") as connection:
+                save_records(connection, [(first, []), (second, [])], "1.0.0")
+                save_statement_candidates(connection, first, first_candidates)
+                save_statement_candidates(connection, second, second_candidates)
+                statement_ids = [
+                    row[0]
+                    for row in connection.execute(
+                        "SELECT id FROM evidence_statements ORDER BY article_url"
+                    )
+                ]
+                for statement_id in statement_ids:
+                    apply_evidence_review(
+                        connection,
+                        statement_id=statement_id,
+                        decision="accept",
+                        reviewer="reviewer-2",
+                        summary="The source reports a measured result.",
+                    )
+                relationship_id = create_relationship(
+                    connection,
+                    source_statement_id=statement_ids[0],
+                    target_statement_id=statement_ids[1],
+                    relationship_type="compares",
+                    source_span="The two evaluation results.",
+                    explanation="These documents report comparable evaluations.",
+                    submitted_by="submitter",
+                )
+                review_relationship(
+                    connection,
+                    relationship_id=relationship_id,
+                    decision="accept",
+                    reviewer="reviewer-2",
+                    summary="The sources use comparable task counts.",
+                    confidence=0.9,
+                )
+                first_release = create_model_release(
+                    connection,
+                    organization="Example",
+                    model_name="Model",
+                    version_label="v1",
+                    release_date="2026-01-01",
+                    source_statement_id=statement_ids[0],
+                    submitted_by="submitter",
+                )
+                second_release = create_model_release(
+                    connection,
+                    organization="Example",
+                    model_name="Model",
+                    version_label="v2",
+                    release_date="2026-02-01",
+                    source_statement_id=statement_ids[1],
+                    submitted_by="submitter",
+                )
+                lineage_id = create_model_lineage(
+                    connection,
+                    predecessor_release_id=first_release,
+                    successor_release_id=second_release,
+                    source_statement_id=statement_ids[1],
+                    relation_type="succeeds",
+                    rationale="The release notes identify v2 as the successor.",
+                    submitted_by="submitter",
+                )
+                review_model_lineage(
+                    connection,
+                    lineage_id=lineage_id,
+                    decision="accept",
+                    reviewer="reviewer-2",
+                    summary="The cited release notes support the sequence.",
+                    confidence=0.85,
+                )
+                relationship = connection.execute(
+                    """
+                    SELECT review_status, explanation, review_summary, confidence
+                    FROM evidence_relationships WHERE id = ?
+                    """,
+                    (relationship_id,),
+                ).fetchone()
+                lineage = connection.execute(
+                    """
+                    SELECT review_status, rationale, review_summary, confidence
+                    FROM model_lineage WHERE id = ?
+                    """,
+                    (lineage_id,),
+                ).fetchone()
+                report = render_report(connection)
+            self.assertEqual(
+                relationship,
+                (
+                    "accepted",
+                    "These documents report comparable evaluations.",
+                    "The sources use comparable task counts.",
+                    0.9,
+                ),
+            )
+            self.assertEqual(
+                lineage,
+                (
+                    "accepted",
+                    "The release notes identify v2 as the successor.",
+                    "The cited release notes support the sequence.",
+                    0.85,
+                ),
+            )
+            self.assertIn("Reviewed relationships", report)
+            self.assertIn("The sources use comparable task counts.", report)
+            self.assertIn("Reviewed model lineage", report)
+            self.assertIn("The cited release notes support the sequence.", report)
+
+    def test_model_release_date_and_successor_order_are_validated(self) -> None:
+        article = parse_article(
+            SOURCE,
+            "https://example.org/blog/2026/release/",
+            "<h1>Release</h1><p>We report the release evaluation.</p>",
+        )
+        candidates = extract_statements(article, "1.0.0")
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with connect(Path(temp_dir) / "state.db") as connection:
+                save_records(connection, [(article, [])], "1.0.0")
+                save_statement_candidates(connection, article, candidates)
+                statement_id = connection.execute(
+                    "SELECT id FROM evidence_statements LIMIT 1"
+                ).fetchone()[0]
+                apply_evidence_review(
+                    connection,
+                    statement_id=statement_id,
+                    decision="accept",
+                    reviewer="reviewer-3",
+                    summary="The source describes a release.",
+                )
+                with self.assertRaisesRegex(ValueError, "Invalid model release date"):
+                    create_model_release(
+                        connection,
+                        organization="Example",
+                        model_name="Model",
+                        version_label="invalid-date",
+                        release_date="2026-02-30",
+                        source_statement_id=statement_id,
+                        submitted_by="submitter",
+                    )
+                later = create_model_release(
+                    connection,
+                    organization="Example",
+                    model_name="Model",
+                    version_label="later",
+                    release_date="2026-02-01",
+                    source_statement_id=statement_id,
+                    submitted_by="submitter",
+                )
+                earlier = create_model_release(
+                    connection,
+                    organization="Example",
+                    model_name="Model",
+                    version_label="earlier",
+                    release_date="2026-01-01",
+                    source_statement_id=statement_id,
+                    submitted_by="submitter",
+                )
+                with self.assertRaisesRegex(ValueError, "cannot predate"):
+                    create_model_lineage(
+                        connection,
+                        predecessor_release_id=later,
+                        successor_release_id=earlier,
+                        source_statement_id=statement_id,
+                        relation_type="succeeds",
+                        rationale="Invalid chronology.",
+                        submitted_by="submitter",
+                    )
 
     def test_old_database_migrates_metadata_and_review_columns(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

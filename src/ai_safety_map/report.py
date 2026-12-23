@@ -49,7 +49,7 @@ def render_report(connection: sqlite3.Connection) -> str:
                tc.pillar, tc.review_summary, tc.excerpt, tc.reviewed_by, tc.reviewed_at
         FROM topic_candidates AS tc
         JOIN articles AS a ON a.url = tc.article_url
-        WHERE tc.review_status = 'accepted'
+        WHERE tc.review_status = 'accepted' AND tc.is_current = 1
         ORDER BY COALESCE(a.published_at, a.retrieved_at) DESC, a.title, tc.topic_id
         """
     ).fetchall()
@@ -62,6 +62,37 @@ def render_report(connection: sqlite3.Connection) -> str:
         JOIN articles AS a ON a.url = es.article_url
         WHERE es.review_status = 'accepted' AND es.is_current = 1
         ORDER BY COALESCE(a.published_at, a.retrieved_at) DESC, es.id
+        """
+    ).fetchall()
+    accepted_relationships = connection.execute(
+        """
+        SELECT r.relationship_type, r.source_span, r.explanation, r.confidence,
+               r.review_summary,
+               ss.statement_text, sa.canonical_url, sa.url,
+               ts.statement_text, ta.canonical_url, ta.url, r.reviewer
+        FROM evidence_relationships AS r
+        JOIN evidence_statements AS ss ON ss.id = r.source_statement_id
+        JOIN evidence_statements AS ts ON ts.id = r.target_statement_id
+        JOIN articles AS sa ON sa.url = ss.article_url
+        JOIN articles AS ta ON ta.url = ts.article_url
+        WHERE r.review_status = 'accepted'
+          AND ss.is_current = 1 AND ts.is_current = 1
+        ORDER BY r.created_at, r.id
+        """
+    ).fetchall()
+    accepted_lineage = connection.execute(
+        """
+        SELECT ml.relation_type, ml.rationale, ml.confidence, ml.review_summary,
+               p.organization, p.model_name, p.version_label, p.release_date,
+               s.organization, s.model_name, s.version_label, s.release_date,
+               es.statement_text, a.canonical_url, a.url, ml.reviewer
+        FROM model_lineage AS ml
+        JOIN model_releases AS p ON p.id = ml.predecessor_release_id
+        JOIN model_releases AS s ON s.id = ml.successor_release_id
+        JOIN evidence_statements AS es ON es.id = ml.source_statement_id
+        JOIN articles AS a ON a.url = es.article_url
+        WHERE ml.review_status = 'accepted' AND es.is_current = 1
+        ORDER BY p.release_date, s.release_date
         """
     ).fetchall()
     rejected_count = connection.execute(
@@ -153,6 +184,54 @@ def render_report(connection: sqlite3.Connection) -> str:
             lines.append("")
     else:
         lines.append("- No accepted evidence statements yet.")
+    lines.extend(["", "## Reviewed relationships", ""])
+    if accepted_relationships:
+        for (
+            relation_type, span, explanation, confidence, review_summary, source_text,
+            source_canonical, source_url, target_text, target_canonical,
+            target_url, reviewer,
+        ) in accepted_relationships:
+            lines.extend(
+                [
+                    f"### {relation_type.title()}",
+                    f"- From: [{source_text}]({source_canonical or source_url})",
+                    f"- To: [{target_text}]({target_canonical or target_url})",
+                    f"- Supporting span: {span}",
+                    f"- Explanation: {explanation}",
+                    f"- Review summary: {review_summary}",
+                    f"- Reviewed by: {reviewer}",
+                ]
+            )
+            if confidence is not None:
+                lines.append(f"- Reviewer confidence: {confidence:.2f}")
+            lines.append("")
+    else:
+        lines.append("- No accepted relationships yet.")
+    lines.extend(["", "## Reviewed model lineage", ""])
+    if accepted_lineage:
+        for row in accepted_lineage:
+            (
+                relation_type, rationale, confidence, review_summary, predecessor_org,
+                predecessor_name, predecessor_version, predecessor_date,
+                successor_org, successor_name, successor_version,
+                successor_date, statement, canonical, url, reviewer,
+            ) = row
+            lines.extend(
+                [
+                    f"### {predecessor_org} {predecessor_name} {predecessor_version} "
+                    f"({predecessor_date}) {relation_type.replace('_', ' ')} "
+                    f"{successor_org} {successor_name} {successor_version} ({successor_date})",
+                    f"- Evidence: [{statement}]({canonical or url})",
+                    f"- Rationale: {rationale}",
+                    f"- Review summary: {review_summary}",
+                    f"- Reviewed by: {reviewer}",
+                ]
+            )
+            if confidence is not None:
+                lines.append(f"- Reviewer confidence: {confidence:.2f}")
+            lines.append("")
+    else:
+        lines.append("- No accepted model lineage links yet.")
     lines.extend(["", "## Rejected candidates", ""])
     lines.append(f"- {rejected_count} candidate tags rejected; excluded from findings.")
     lines.extend(["", "## Indexed articles", ""])

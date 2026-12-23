@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 import sqlite3
 from typing import Any
@@ -263,6 +264,29 @@ def apply_evidence_review(
                 summary.strip(),
                 reviewer.strip(),
                 statement_id,
+            ),
+        )
+        connection.execute(
+            """
+            INSERT INTO review_events (
+                subject_type, subject_key, action, reviewer, rationale, details_json
+            ) VALUES ('evidence', ?, ?, ?, ?, ?)
+            """,
+            (
+                str(statement_id),
+                decision,
+                reviewer.strip(),
+                summary.strip(),
+                json.dumps(
+                    {
+                        "statement_type": reviewed_type,
+                        "subject": subject,
+                        "method": method,
+                        "result": result,
+                        "limitations": limitations,
+                    },
+                    sort_keys=True,
+                ),
             ),
         )
 

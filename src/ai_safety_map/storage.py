@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+import json
 import sqlite3
 from pathlib import Path
 from typing import Any, Generator
@@ -9,10 +10,42 @@ from ai_safety_map.ingest import Article
 
 
 SCHEMA = """
+CREATE TABLE IF NOT EXISTS sources (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    organization TEXT NOT NULL,
+    evidence_stream TEXT NOT NULL
+        CHECK (evidence_stream IN ('frontier_claim', 'independent_observation')),
+    document_type TEXT NOT NULL,
+    listing_url TEXT NOT NULL DEFAULT '',
+    host TEXT NOT NULL DEFAULT '',
+    allowed_hosts_json TEXT NOT NULL DEFAULT '[]',
+    config_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS taxonomy_versions (
+    version TEXT PRIMARY KEY,
+    effective_date TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TABLE IF NOT EXISTS taxonomy_topics (
+    version TEXT NOT NULL REFERENCES taxonomy_versions(version),
+    topic_id TEXT NOT NULL,
+    parent_id TEXT,
+    category TEXT NOT NULL,
+    pillar TEXT NOT NULL CHECK (pillar IN ('alignment', 'control', 'both')),
+    description TEXT NOT NULL DEFAULT '',
+    keywords_json TEXT NOT NULL,
+    reference_ids_json TEXT NOT NULL DEFAULT '[]',
+    PRIMARY KEY (version, topic_id),
+    FOREIGN KEY (version, parent_id)
+        REFERENCES taxonomy_topics(version, topic_id)
+);
 CREATE TABLE IF NOT EXISTS articles (
     url TEXT PRIMARY KEY,
     canonical_url TEXT NOT NULL,
-    source_id TEXT NOT NULL,
+    source_id TEXT NOT NULL REFERENCES sources(id),
     source_name TEXT NOT NULL,
     organization TEXT NOT NULL,
     publisher TEXT NOT NULL,
@@ -43,6 +76,7 @@ CREATE TABLE IF NOT EXISTS topic_candidates (
     review_summary TEXT,
     reviewed_by TEXT,
     reviewed_at TEXT,
+    reviewed_hash TEXT,
     is_current INTEGER NOT NULL DEFAULT 1 CHECK (is_current IN (0, 1)),
     PRIMARY KEY (article_url, topic_id)
 );
@@ -104,6 +138,91 @@ CREATE TABLE IF NOT EXISTS evidence_statements (
 );
 CREATE INDEX IF NOT EXISTS idx_evidence_review_queue
     ON evidence_statements (review_status, is_current);
+CREATE TABLE IF NOT EXISTS topic_assessments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    article_url TEXT NOT NULL,
+    topic_id TEXT NOT NULL,
+    taxonomy_version TEXT NOT NULL,
+    evidence_statement_id INTEGER REFERENCES evidence_statements(id),
+    review_status TEXT NOT NULL CHECK (review_status IN ('accepted', 'rejected')),
+    rationale TEXT NOT NULL,
+    reviewer TEXT NOT NULL,
+    confidence REAL CHECK (confidence IS NULL OR (confidence >= 0 AND confidence <= 1)),
+    reviewed_hash TEXT,
+    reviewed_at TEXT NOT NULL,
+    UNIQUE (article_url, topic_id),
+    FOREIGN KEY (article_url, topic_id)
+        REFERENCES topic_candidates(article_url, topic_id),
+    FOREIGN KEY (taxonomy_version, topic_id)
+        REFERENCES taxonomy_topics(version, topic_id)
+);
+CREATE TABLE IF NOT EXISTS evidence_relationships (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_statement_id INTEGER NOT NULL REFERENCES evidence_statements(id),
+    target_statement_id INTEGER NOT NULL REFERENCES evidence_statements(id),
+    relationship_type TEXT NOT NULL CHECK (
+        relationship_type IN (
+            'supports', 'contradicts', 'compares', 'extends', 'associated_with', 'causal'
+        )
+    ),
+    direction TEXT NOT NULL DEFAULT 'source_to_target'
+        CHECK (direction = 'source_to_target'),
+    source_span TEXT,
+    explanation TEXT NOT NULL,
+    confidence REAL CHECK (confidence IS NULL OR (confidence >= 0 AND confidence <= 1)),
+    review_status TEXT NOT NULL DEFAULT 'candidate'
+        CHECK (review_status IN ('candidate', 'accepted', 'rejected')),
+    submitted_by TEXT NOT NULL,
+    reviewer TEXT,
+    review_summary TEXT,
+    reviewed_at TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CHECK (source_statement_id != target_statement_id),
+    UNIQUE (source_statement_id, target_statement_id, relationship_type)
+);
+CREATE TABLE IF NOT EXISTS model_releases (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    organization TEXT NOT NULL,
+    model_name TEXT NOT NULL,
+    version_label TEXT NOT NULL,
+    release_date TEXT NOT NULL,
+    source_statement_id INTEGER NOT NULL REFERENCES evidence_statements(id),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (organization, model_name, version_label)
+);
+CREATE TABLE IF NOT EXISTS model_lineage (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    predecessor_release_id INTEGER NOT NULL REFERENCES model_releases(id),
+    successor_release_id INTEGER NOT NULL REFERENCES model_releases(id),
+    source_statement_id INTEGER NOT NULL REFERENCES evidence_statements(id),
+    relation_type TEXT NOT NULL CHECK (
+        relation_type IN ('succeeds', 'fine_tuned_from', 'compared_with')
+    ),
+    rationale TEXT NOT NULL,
+    confidence REAL CHECK (confidence IS NULL OR (confidence >= 0 AND confidence <= 1)),
+    review_status TEXT NOT NULL DEFAULT 'candidate'
+        CHECK (review_status IN ('candidate', 'accepted', 'rejected')),
+    reviewer TEXT,
+    review_summary TEXT,
+    reviewed_at TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CHECK (predecessor_release_id != successor_release_id),
+    UNIQUE (predecessor_release_id, successor_release_id, relation_type)
+);
+CREATE TABLE IF NOT EXISTS review_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    subject_type TEXT NOT NULL CHECK (
+        subject_type IN (
+            'topic', 'evidence', 'relationship', 'model_release', 'model_lineage'
+        )
+    ),
+    subject_key TEXT NOT NULL,
+    action TEXT NOT NULL,
+    reviewer TEXT NOT NULL,
+    rationale TEXT NOT NULL,
+    details_json TEXT NOT NULL DEFAULT '{}',
+    occurred_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
 """
 
 
@@ -139,6 +258,7 @@ def _migrate(connection: sqlite3.Connection) -> None:
             "review_summary": "TEXT",
             "reviewed_by": "TEXT",
             "reviewed_at": "TEXT",
+            "reviewed_hash": "TEXT",
             "is_current": "INTEGER NOT NULL DEFAULT 1",
         },
         "scan_runs": {
@@ -169,6 +289,95 @@ def _migrate(connection: sqlite3.Connection) -> None:
     )
 
 
+def save_source_metadata(
+    connection: sqlite3.Connection,
+    source: dict[str, Any],
+) -> None:
+    allowed_hosts = source.get("allowed_hosts", [source["host"]])
+    with connection:
+        connection.execute(
+            """
+            INSERT INTO sources (
+                id, name, organization, evidence_stream, document_type,
+                listing_url, host, allowed_hosts_json, config_json, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+            ON CONFLICT(id) DO UPDATE SET
+                name = excluded.name,
+                organization = excluded.organization,
+                evidence_stream = excluded.evidence_stream,
+                document_type = excluded.document_type,
+                listing_url = excluded.listing_url,
+                host = excluded.host,
+                allowed_hosts_json = excluded.allowed_hosts_json,
+                config_json = excluded.config_json,
+                updated_at = CURRENT_TIMESTAMP
+            """,
+            (
+                source["id"],
+                source["name"],
+                source["organization"],
+                source["evidence_stream"],
+                source.get("document_type", "article"),
+                source["listing_url"],
+                source["host"],
+                json.dumps(allowed_hosts, sort_keys=True),
+                json.dumps(source, sort_keys=True),
+            ),
+        )
+
+
+def save_taxonomy(
+    connection: sqlite3.Connection,
+    version: str,
+    topics: list[dict[str, Any]],
+    effective_date: str | None = None,
+) -> None:
+    with connection:
+        connection.execute(
+            """
+            INSERT INTO taxonomy_versions (version, effective_date)
+            VALUES (?, ?)
+            ON CONFLICT(version) DO UPDATE SET
+                effective_date = COALESCE(excluded.effective_date, taxonomy_versions.effective_date)
+            """,
+            (version, effective_date),
+        )
+        for topic in topics:
+            connection.execute(
+                """
+                INSERT INTO taxonomy_topics (
+                    version, topic_id, parent_id, category, pillar,
+                    description, keywords_json, reference_ids_json
+                ) VALUES (?, ?, NULL, ?, ?, ?, ?, ?)
+                ON CONFLICT(version, topic_id) DO UPDATE SET
+                    category = excluded.category,
+                    pillar = excluded.pillar,
+                    description = excluded.description,
+                    keywords_json = excluded.keywords_json,
+                    reference_ids_json = excluded.reference_ids_json
+                """,
+                (
+                    version,
+                    topic["id"],
+                    topic["category"],
+                    topic["pillar"],
+                    topic.get("description", ""),
+                    json.dumps(topic["keywords"], sort_keys=True),
+                    json.dumps(topic.get("reference_ids", []), sort_keys=True),
+                ),
+            )
+        for topic in topics:
+            parent_id = topic.get("parent_id")
+            if parent_id:
+                connection.execute(
+                    """
+                    UPDATE taxonomy_topics SET parent_id = ?
+                    WHERE version = ? AND topic_id = ?
+                    """,
+                    (parent_id, version, topic["id"]),
+                )
+
+
 def save_records(
     connection: sqlite3.Connection,
     records: list[tuple[Article, list[dict[str, Any]]]],
@@ -191,6 +400,20 @@ def save_records(
         for article, candidates in records:
             seen_by_source.setdefault(article.source_id, set()).add(article.url)
             retrieved_by_source[article.source_id] = article.retrieved_at
+            connection.execute(
+                """
+                INSERT OR IGNORE INTO sources (
+                    id, name, organization, evidence_stream, document_type
+                ) VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    article.source_id,
+                    article.source_name,
+                    article.organization,
+                    article.evidence_stream,
+                    article.document_type,
+                ),
+            )
             previous = connection.execute(
                 "SELECT content_hash FROM articles WHERE url = ?",
                 (article.url,),
@@ -204,6 +427,14 @@ def save_records(
             )
             if change_type != "unchanged":
                 counts_by_source[article.source_id][change_type] += 1
+                if change_type == "changed":
+                    connection.execute(
+                        """
+                        UPDATE topic_candidates SET is_current = 0
+                        WHERE article_url = ?
+                        """,
+                        (article.url,),
+                    )
             connection.execute(
                 """
                 UPDATE topic_candidates SET is_current = 0
@@ -281,12 +512,17 @@ def save_records(
                      taxonomy_version, is_current)
                 VALUES (?, ?, ?, ?, ?, ?, ?, 1)
                 ON CONFLICT(article_url, topic_id) DO UPDATE SET
-                    category=excluded.category,
-                    pillar=excluded.pillar,
+                    category=CASE WHEN topic_candidates.review_status = 'candidate'
+                        THEN excluded.category ELSE topic_candidates.category END,
+                    pillar=CASE WHEN topic_candidates.review_status = 'candidate'
+                        THEN excluded.pillar ELSE topic_candidates.pillar END,
                     match_count=excluded.match_count,
-                    excerpt=excluded.excerpt,
-                    taxonomy_version=excluded.taxonomy_version,
-                    is_current=1
+                    excerpt=CASE WHEN topic_candidates.review_status = 'candidate'
+                        THEN excluded.excerpt ELSE topic_candidates.excerpt END,
+                    taxonomy_version=CASE WHEN topic_candidates.review_status = 'candidate'
+                        THEN excluded.taxonomy_version ELSE topic_candidates.taxonomy_version END,
+                    is_current=CASE WHEN topic_candidates.review_status = 'candidate'
+                        THEN 1 ELSE topic_candidates.is_current END
                 """,
                 [
                     (

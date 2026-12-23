@@ -16,7 +16,24 @@ from ai_safety_map.evidence import (
 from ai_safety_map.ingest import load_json, scan_source
 from ai_safety_map.report import write_report
 from ai_safety_map.review import apply_review, list_reviews
-from ai_safety_map.storage import connect, save_records
+from ai_safety_map.relationships import (
+    LINEAGE_TYPES,
+    RELATIONSHIP_TYPES,
+    create_model_lineage,
+    create_model_release,
+    create_relationship,
+    list_model_lineage,
+    list_model_releases,
+    list_relationships,
+    review_model_lineage,
+    review_relationship,
+)
+from ai_safety_map.storage import (
+    connect,
+    save_records,
+    save_source_metadata,
+    save_taxonomy,
+)
 
 
 DEFAULT_DB = Path("data/state.db")
@@ -53,6 +70,7 @@ def build_parser() -> argparse.ArgumentParser:
     apply.add_argument("--reviewer", required=True)
     apply.add_argument("--summary", required=True)
     apply.add_argument("--excerpt")
+    apply.add_argument("--confidence", type=float)
     evidence = subparsers.add_parser("evidence", help="Review extracted evidence statements")
     evidence_commands = evidence.add_subparsers(dest="evidence_command", required=True)
     evidence_queue = evidence_commands.add_parser("list", help="List evidence statement candidates")
@@ -76,6 +94,58 @@ def build_parser() -> argparse.ArgumentParser:
         help="Measure candidate statement-type precision and recall on a labeled set",
     )
     evaluate.add_argument("--dataset", type=Path, default=DEFAULT_EVALUATION_SET)
+    relationship = subparsers.add_parser("relationship", help="Record and review evidence relationships")
+    relationship_commands = relationship.add_subparsers(dest="relationship_command", required=True)
+    relationship_add = relationship_commands.add_parser("add", help="Propose an evidence relationship")
+    relationship_add.add_argument("--database", type=Path, default=DEFAULT_DB)
+    relationship_add.add_argument("--source-statement", type=int, required=True)
+    relationship_add.add_argument("--target-statement", type=int, required=True)
+    relationship_add.add_argument("--type", choices=sorted(RELATIONSHIP_TYPES), required=True)
+    relationship_add.add_argument("--source-span", required=True)
+    relationship_add.add_argument("--explanation", required=True)
+    relationship_add.add_argument("--submitted-by", required=True)
+    relationship_list = relationship_commands.add_parser("list", help="List evidence relationships")
+    relationship_list.add_argument("--database", type=Path, default=DEFAULT_DB)
+    relationship_list.add_argument("--status", choices=["candidate", "accepted", "rejected"], default="candidate")
+    relationship_list.add_argument("--limit", type=int, default=50)
+    relationship_list.add_argument("--include-stale", action="store_true")
+    relationship_apply = relationship_commands.add_parser("apply", help="Review a proposed relationship")
+    relationship_apply.add_argument("--database", type=Path, default=DEFAULT_DB)
+    relationship_apply.add_argument("--id", type=int, required=True)
+    relationship_apply.add_argument("--decision", choices=["accept", "reject"], required=True)
+    relationship_apply.add_argument("--reviewer", required=True)
+    relationship_apply.add_argument("--summary", required=True)
+    relationship_apply.add_argument("--confidence", type=float)
+    model = subparsers.add_parser("model", help="Record evidence-backed model releases and lineage")
+    model_commands = model.add_subparsers(dest="model_command", required=True)
+    release_add = model_commands.add_parser("release-add", help="Record a release from an accepted statement")
+    release_add.add_argument("--database", type=Path, default=DEFAULT_DB)
+    release_add.add_argument("--organization", required=True)
+    release_add.add_argument("--model-name", required=True)
+    release_add.add_argument("--version", required=True)
+    release_add.add_argument("--date", required=True)
+    release_add.add_argument("--evidence-id", type=int, required=True)
+    release_add.add_argument("--submitted-by", required=True)
+    release_list = model_commands.add_parser("release-list", help="List recorded model releases")
+    release_list.add_argument("--database", type=Path, default=DEFAULT_DB)
+    lineage_add = model_commands.add_parser("lineage-add", help="Propose a sourced model lineage link")
+    lineage_add.add_argument("--database", type=Path, default=DEFAULT_DB)
+    lineage_add.add_argument("--predecessor", type=int, required=True)
+    lineage_add.add_argument("--successor", type=int, required=True)
+    lineage_add.add_argument("--evidence-id", type=int, required=True)
+    lineage_add.add_argument("--type", choices=sorted(LINEAGE_TYPES), required=True)
+    lineage_add.add_argument("--rationale", required=True)
+    lineage_add.add_argument("--submitted-by", required=True)
+    lineage_list = model_commands.add_parser("lineage-list", help="List model lineage proposals")
+    lineage_list.add_argument("--database", type=Path, default=DEFAULT_DB)
+    lineage_list.add_argument("--status", choices=["candidate", "accepted", "rejected"], default="candidate")
+    lineage_apply = model_commands.add_parser("lineage-apply", help="Review a model lineage proposal")
+    lineage_apply.add_argument("--database", type=Path, default=DEFAULT_DB)
+    lineage_apply.add_argument("--id", type=int, required=True)
+    lineage_apply.add_argument("--decision", choices=["accept", "reject"], required=True)
+    lineage_apply.add_argument("--reviewer", required=True)
+    lineage_apply.add_argument("--summary", required=True)
+    lineage_apply.add_argument("--confidence", type=float)
     return parser
 
 
@@ -117,10 +187,18 @@ def main() -> int:
         if args.command == "scan":
             sources = load_json(args.sources)
             taxonomy_version, taxonomy = load_taxonomy(args.taxonomy)
+            taxonomy_document = load_json(args.taxonomy)
+            effective_date = (
+                taxonomy_document.get("effective_date")
+                if isinstance(taxonomy_document, dict)
+                else None
+            )
             article_count = 0
             statement_count = 0
             with connect(args.database) as connection:
+                save_taxonomy(connection, taxonomy_version, taxonomy, effective_date)
                 for source in sources:
+                    save_source_metadata(connection, source)
                     scan = scan_source(source, taxonomy)
                     max_articles = int(source.get("max_articles", 12))
                     complete_index = (
@@ -206,6 +284,126 @@ def main() -> int:
                 )
             print(f"Recorded {args.decision} review for evidence statement #{args.id}.")
             return 0
+        if args.command == "relationship":
+            with connect(args.database) as connection:
+                if args.relationship_command == "add":
+                    relationship_id = create_relationship(
+                        connection,
+                        source_statement_id=args.source_statement,
+                        target_statement_id=args.target_statement,
+                        relationship_type=args.type,
+                        source_span=args.source_span,
+                        explanation=args.explanation,
+                        submitted_by=args.submitted_by,
+                    )
+                    print(f"Created relationship candidate #{relationship_id}.")
+                elif args.relationship_command == "list":
+                    relationships = list_relationships(
+                        connection,
+                        status=args.status,
+                        limit=args.limit,
+                        include_stale=args.include_stale,
+                    )
+                    if not relationships:
+                        print("No matching relationships.")
+                    for row in relationships:
+                        (
+                            relationship_id, relation_type, span, explanation, status,
+                            confidence, reviewer, reviewed_at, review_summary,
+                            source_text, source_title,
+                            source_canonical, source_url, target_text, target_title,
+                            target_canonical, target_url,
+                        ) = row
+                        print(f"[{status}] #{relationship_id} {relation_type}")
+                        print(f"  From: {source_title} - {source_canonical or source_url}")
+                        print(f'  "{source_text}"')
+                        print(f"  To: {target_title} - {target_canonical or target_url}")
+                        print(f'  "{target_text}"')
+                        print(f"  Evidence span: {span}")
+                        print(f"  Rationale: {explanation}")
+                        if confidence is not None:
+                            print(f"  Reviewer confidence: {confidence:.2f}")
+                        if reviewer:
+                            print(f"  Reviewed by: {reviewer} on {reviewed_at}")
+                        if review_summary:
+                            print(f"  Review summary: {review_summary}")
+                else:
+                    review_relationship(
+                        connection,
+                        relationship_id=args.id,
+                        decision=args.decision,
+                        reviewer=args.reviewer,
+                        summary=args.summary,
+                        confidence=args.confidence,
+                    )
+                    print(f"Recorded {args.decision} review for relationship #{args.id}.")
+            return 0
+        if args.command == "model":
+            with connect(args.database) as connection:
+                if args.model_command == "release-add":
+                    release_id = create_model_release(
+                        connection,
+                        organization=args.organization,
+                        model_name=args.model_name,
+                        version_label=args.version,
+                        release_date=args.date,
+                        source_statement_id=args.evidence_id,
+                        submitted_by=args.submitted_by,
+                    )
+                    print(f"Recorded model release #{release_id}.")
+                elif args.model_command == "release-list":
+                    releases = list_model_releases(connection)
+                    if not releases:
+                        print("No model releases recorded.")
+                    for row in releases:
+                        release_id, organization, name, version, date, statement, canonical, url = row
+                        print(f"#{release_id} {organization} {name} {version} ({date})")
+                        print(f"  Evidence: {canonical or url} - {statement}")
+                elif args.model_command == "lineage-add":
+                    lineage_id = create_model_lineage(
+                        connection,
+                        predecessor_release_id=args.predecessor,
+                        successor_release_id=args.successor,
+                        source_statement_id=args.evidence_id,
+                        relation_type=args.type,
+                        rationale=args.rationale,
+                        submitted_by=args.submitted_by,
+                    )
+                    print(f"Created model lineage candidate #{lineage_id}.")
+                elif args.model_command == "lineage-list":
+                    lineage = list_model_lineage(connection, status=args.status)
+                    if not lineage:
+                        print("No matching model lineage records.")
+                    for row in lineage:
+                        (
+                            lineage_id, relation_type, rationale, status, confidence,
+                            review_summary, predecessor_org, predecessor_name, predecessor_version,
+                            predecessor_date, successor_org, successor_name,
+                            successor_version, successor_date, statement, canonical, url,
+                        ) = row
+                        print(
+                            f"[{status}] #{lineage_id} {predecessor_org} "
+                            f"{predecessor_name} {predecessor_version} ({predecessor_date}) "
+                            f"{relation_type} {successor_org} {successor_name} "
+                            f"{successor_version} ({successor_date})"
+                        )
+                        print(f"  Evidence: {canonical or url} - {statement}")
+                        print(f"  Rationale: {rationale}")
+                        if confidence is not None:
+                            print(f"  Reviewer confidence: {confidence:.2f}")
+                        if review_summary:
+                            print(f"  Review summary: {review_summary}")
+                else:
+                    review_model_lineage(
+                        connection,
+                        lineage_id=args.id,
+                        decision=args.decision,
+                        reviewer=args.reviewer,
+                        summary=args.summary,
+                        confidence=args.confidence,
+                    )
+                    print(f"Recorded {args.decision} review for model lineage #{args.id}.")
+            return 0
         with connect(args.database) as connection:
             if args.review_command == "list":
                 reviews = list_reviews(
@@ -226,7 +424,7 @@ def main() -> int:
                     if summary:
                         print(f"  Review: {summary} ({reviewer}, {reviewed_at})")
                     if not current:
-                        print("  Note: no longer matched by the current keyword pass.")
+                        print("  Note: this review is no longer current.")
                 return 0
 
             taxonomy_version, taxonomy = load_taxonomy(args.taxonomy)
@@ -241,6 +439,7 @@ def main() -> int:
                 taxonomy=taxonomy,
                 taxonomy_version=taxonomy_version,
                 new_topic_id=args.new_topic,
+                confidence=args.confidence,
             )
         print(f"Recorded {args.decision} review for {args.topic} on {args.url}.")
         return 0
