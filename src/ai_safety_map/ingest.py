@@ -22,6 +22,8 @@ from pypdf.errors import PdfReadError
 MAX_PAGE_BYTES = 3_000_000
 MAX_PDF_BYTES = 20_000_000
 MAX_PDF_PAGES = 500
+MAX_FETCH_ATTEMPTS = 3
+MAX_RETRY_WAIT_SECONDS = 60
 USER_AGENT = "AI-Safety-State-Map/0.1 (+https://github.com/munip/ai-safety-state-of-the-union-map)"
 _ROBOTS_CACHE: dict[str, RobotFileParser] = {}
 _LAST_REQUEST_AT: dict[str, float] = {}
@@ -128,6 +130,84 @@ def canonicalize(url: str) -> str:
     return urlunsplit((parts.scheme, parts.hostname.lower(), path, parts.query, ""))
 
 
+def validate_sources(value: object) -> list[dict[str, Any]]:
+    if not isinstance(value, list) or not value:
+        raise ValueError("Source configuration must be a non-empty JSON list.")
+    sources: list[dict[str, Any]] = []
+    seen_ids: set[str] = set()
+    required = (
+        "id",
+        "name",
+        "organization",
+        "evidence_stream",
+        "listing_url",
+        "host",
+    )
+    for index, entry in enumerate(value):
+        if not isinstance(entry, dict):
+            raise ValueError(f"Source entry {index} must be a JSON object.")
+        source = dict(entry)
+        for field in required:
+            if not isinstance(source.get(field), str) or not source[field].strip():
+                raise ValueError(f"Source entry {index} requires a non-empty {field}.")
+        source_id = source["id"]
+        if source_id in seen_ids:
+            raise ValueError(f"Duplicate source id: {source_id}")
+        seen_ids.add(source_id)
+        if source["evidence_stream"] not in {
+            "frontier_claim",
+            "independent_observation",
+        }:
+            raise ValueError(f"Source {source_id} has an invalid evidence stream.")
+        listing = urlsplit(canonicalize(source["listing_url"]))
+        host = source["host"].lower()
+        if listing.hostname != host:
+            raise ValueError(
+                f"Source {source_id} listing URL host must match its configured host."
+            )
+        if not re.fullmatch(r"[A-Za-z0-9.-]+", host) or ".." in host:
+            raise ValueError(f"Source {source_id} has an invalid host name.")
+        allowed_hosts = source.get("allowed_hosts", [host])
+        if (
+            not isinstance(allowed_hosts, list)
+            or not allowed_hosts
+            or any(
+                not isinstance(allowed_host, str)
+                or not re.fullmatch(r"[A-Za-z0-9.-]+", allowed_host)
+                or ".." in allowed_host
+                for allowed_host in allowed_hosts
+            )
+        ):
+            raise ValueError(f"Source {source_id} has an invalid allowed_hosts list.")
+        normalized_allowed_hosts = {allowed_host.lower() for allowed_host in allowed_hosts}
+        if host not in normalized_allowed_hosts or listing.hostname not in normalized_allowed_hosts:
+            raise ValueError(f"Source {source_id} allowed_hosts must include its index host.")
+        source["host"] = host
+        source["allowed_hosts"] = sorted(normalized_allowed_hosts)
+        patterns = source.get("path_patterns", [source.get("path_pattern", "")])
+        if (
+            not isinstance(patterns, list)
+            or not patterns
+            or any(not isinstance(pattern, str) or not pattern for pattern in patterns)
+        ):
+            raise ValueError(f"Source {source_id} requires one or more path patterns.")
+        try:
+            for pattern in patterns:
+                re.compile(pattern)
+            if source.get("link_text_pattern") is not None:
+                re.compile(source["link_text_pattern"])
+        except (TypeError, re.error) as error:
+            raise ValueError(f"Source {source_id} contains an invalid regular expression.") from error
+        for limit_name, default in (("max_articles", 12), ("max_index_pages", 20)):
+            limit = source.get(limit_name, default)
+            if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
+                raise ValueError(f"Source {source_id} {limit_name} must be a positive integer.")
+        if "index_complete" in source and not isinstance(source["index_complete"], bool):
+            raise ValueError(f"Source {source_id} index_complete must be a boolean.")
+        sources.append(source)
+    return sources
+
+
 def robots_allows(robots_text: str, url: str) -> bool:
     parser = RobotFileParser()
     parser.parse(robots_text.splitlines())
@@ -141,6 +221,33 @@ def _wait_for_host(host: str) -> None:
     _LAST_REQUEST_AT[host] = time.monotonic()
 
 
+def _open_with_retries(request: Request, timeout: int, host: str):
+    for attempt in range(MAX_FETCH_ATTEMPTS):
+        _wait_for_host(host)
+        try:
+            return urlopen(request, timeout=timeout)
+        except HTTPError as error:
+            retryable = error.code == 429 or 500 <= error.code < 600
+            if not retryable or attempt == MAX_FETCH_ATTEMPTS - 1:
+                raise
+            retry_after = error.headers.get("Retry-After") if error.headers else None
+            try:
+                delay = float(retry_after) if retry_after is not None else 2**attempt
+            except ValueError:
+                delay = 2**attempt
+            if delay > MAX_RETRY_WAIT_SECONDS:
+                raise RuntimeError(
+                    f"Server requested a retry delay over {MAX_RETRY_WAIT_SECONDS} seconds."
+                ) from error
+            error.close()
+            time.sleep(max(delay, 0))
+        except (URLError, TimeoutError):
+            if attempt == MAX_FETCH_ATTEMPTS - 1:
+                raise
+            time.sleep(2**attempt)
+    raise RuntimeError("Network request retry loop ended unexpectedly.")
+
+
 def _robots_for_host(host: str) -> RobotFileParser:
     if host in _ROBOTS_CACHE:
         return _ROBOTS_CACHE[host]
@@ -148,8 +255,7 @@ def _robots_for_host(host: str) -> RobotFileParser:
     request = Request(robots_url, headers={"User-Agent": USER_AGENT})
     parser = RobotFileParser()
     try:
-        _wait_for_host(host)
-        with urlopen(request, timeout=20) as response:
+        with _open_with_retries(request, timeout=20, host=host) as response:
             if urlsplit(response.geturl()).hostname != host:
                 raise RuntimeError(f"Robots file redirected outside its configured host: {robots_url}")
             content = response.read(500_001)
@@ -175,8 +281,7 @@ def fetch_html(url: str, expected_host: str) -> str:
         raise RuntimeError(f"Robots policy disallows fetching {target}")
     request = Request(target, headers={"User-Agent": USER_AGENT, "Accept": "text/html"})
     try:
-        _wait_for_host(expected_host)
-        with urlopen(request, timeout=20) as response:
+        with _open_with_retries(request, timeout=20, host=expected_host) as response:
             final_url = canonicalize(response.geturl())
             if urlsplit(final_url).hostname != expected_host:
                 raise ValueError(f"Source redirected outside its configured host: {final_url}")
@@ -200,8 +305,7 @@ def fetch_pdf(url: str, expected_host: str) -> bytes:
         raise RuntimeError(f"Robots policy disallows fetching {target}")
     request = Request(target, headers={"User-Agent": USER_AGENT, "Accept": "application/pdf"})
     try:
-        _wait_for_host(expected_host)
-        with urlopen(request, timeout=30) as response:
+        with _open_with_retries(request, timeout=30, host=expected_host) as response:
             final_url = canonicalize(response.geturl())
             if urlsplit(final_url).hostname != expected_host:
                 raise ValueError(f"Source redirected outside its configured host: {final_url}")

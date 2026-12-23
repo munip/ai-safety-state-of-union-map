@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from contextlib import contextmanager
+from datetime import datetime, timezone
 import json
 import sqlite3
 from pathlib import Path
@@ -87,7 +88,18 @@ CREATE TABLE IF NOT EXISTS scan_runs (
     source_id TEXT,
     new_count INTEGER NOT NULL DEFAULT 0,
     changed_count INTEGER NOT NULL DEFAULT 0,
-    removed_count INTEGER NOT NULL DEFAULT 0
+    removed_count INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'success'
+        CHECK (status IN ('success', 'failed')),
+    error TEXT
+);
+CREATE TABLE IF NOT EXISTS source_health (
+    source_id TEXT PRIMARY KEY REFERENCES sources(id),
+    last_attempt_at TEXT NOT NULL,
+    last_success_at TEXT,
+    status TEXT NOT NULL CHECK (status IN ('running', 'healthy', 'failed')),
+    consecutive_failures INTEGER NOT NULL DEFAULT 0 CHECK (consecutive_failures >= 0),
+    last_error TEXT
 );
 CREATE TABLE IF NOT EXISTS document_versions (
     article_url TEXT NOT NULL REFERENCES articles(url) ON DELETE CASCADE,
@@ -291,6 +303,8 @@ def _migrate(connection: sqlite3.Connection) -> None:
             "new_count": "INTEGER NOT NULL DEFAULT 0",
             "changed_count": "INTEGER NOT NULL DEFAULT 0",
             "removed_count": "INTEGER NOT NULL DEFAULT 0",
+            "status": "TEXT NOT NULL DEFAULT 'success'",
+            "error": "TEXT",
         },
     }
     for table, columns in additions.items():
@@ -401,6 +415,87 @@ def save_taxonomy(
                     """,
                     (parent_id, version, topic["id"]),
                 )
+
+
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+def record_source_attempt(connection: sqlite3.Connection, source_id: str) -> None:
+    attempted_at = _utc_now()
+    with connection:
+        connection.execute(
+            """
+            INSERT INTO source_health (
+                source_id, last_attempt_at, status, consecutive_failures
+            ) VALUES (?, ?, 'running', 0)
+            ON CONFLICT(source_id) DO UPDATE SET
+                last_attempt_at = excluded.last_attempt_at,
+                status = 'running'
+            """,
+            (source_id, attempted_at),
+        )
+
+
+def record_source_success(connection: sqlite3.Connection, source_id: str) -> None:
+    completed_at = _utc_now()
+    with connection:
+        connection.execute(
+            """
+            INSERT INTO source_health (
+                source_id, last_attempt_at, last_success_at, status,
+                consecutive_failures, last_error
+            ) VALUES (?, ?, ?, 'healthy', 0, NULL)
+            ON CONFLICT(source_id) DO UPDATE SET
+                last_success_at = excluded.last_success_at,
+                status = 'healthy',
+                consecutive_failures = 0,
+                last_error = NULL
+            """,
+            (source_id, completed_at, completed_at),
+        )
+
+
+def record_source_failure(
+    connection: sqlite3.Connection,
+    source_id: str,
+    error: str,
+) -> None:
+    failed_at = _utc_now()
+    error_summary = error.strip()[:1000] or "Source scan failed without an error message."
+    with connection:
+        connection.execute(
+            """
+            INSERT INTO source_health (
+                source_id, last_attempt_at, status, consecutive_failures, last_error
+            ) VALUES (?, ?, 'failed', 1, ?)
+            ON CONFLICT(source_id) DO UPDATE SET
+                status = 'failed',
+                consecutive_failures = source_health.consecutive_failures + 1,
+                last_error = excluded.last_error
+            """,
+            (source_id, failed_at, error_summary),
+        )
+        connection.execute(
+            """
+            INSERT INTO scan_runs (
+                completed_at, article_count, source_id, status, error
+            ) VALUES (?, 0, ?, 'failed', ?)
+            """,
+            (failed_at, source_id, error_summary),
+        )
+
+
+def list_source_health(connection: sqlite3.Connection) -> list[tuple[Any, ...]]:
+    return connection.execute(
+        """
+        SELECT s.id, s.name, sh.status, sh.last_attempt_at,
+               sh.last_success_at, sh.consecutive_failures, sh.last_error
+        FROM sources AS s
+        LEFT JOIN source_health AS sh ON sh.source_id = s.id
+        ORDER BY s.id
+        """
+    ).fetchall()
 
 
 def save_records(

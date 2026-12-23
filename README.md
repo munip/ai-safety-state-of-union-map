@@ -116,6 +116,27 @@ The project distinguishes source type from evidence quality. Frontier-lab public
 
 See [docs/evidence-and-data-policy.md](docs/evidence-and-data-policy.md) for collection, citation, review, and retention rules. Taxonomy references are listed in [data/references.json](data/references.json).
 
+## Operations
+
+Validate source configuration before adding an organization or changing an index; this command does not fetch the network:
+
+```powershell
+ai-safety-map validate-sources --sources data/sources.json
+ai-safety-map health --database data/state.db
+```
+
+Network fetches keep the one-request-per-second per-host limit and retry transient network failures, HTTP 429 responses, and server errors up to three attempts. A scan continues to later sources after a known per-source failure, records the error, and exits nonzero; failed sources do not advance their checkpoints. Inspect `health` and the report's collection-wide health/change sections before treating a run as complete. Successful sources reset their consecutive-failure count.
+
+On Windows, `scripts/run_daily.ps1` runs a scan, writes reports, displays health, and appends a transcript under the ignored `logs/` directory. To schedule it, create a daily task in Windows Task Scheduler with:
+
+- **Program:** `powershell.exe`
+- **Arguments:** `-NoProfile -File "C:\path\to\AISafetyClaimsMap\scripts\run_daily.ps1"`
+- **Start in:** the repository root
+
+Review the source terms, machine availability, account permissions, and your organization's PowerShell execution policy before enabling a task. The repository does not create or activate a scheduled task automatically. No external notification credentials are required; failures and pending review counts are printed and included in generated reports.
+
+The current taxonomy version and change procedure are recorded in [docs/taxonomy-changelog.md](docs/taxonomy-changelog.md). The extractor evaluation command remains a small regression check, not a production accuracy guarantee.
+
 ## Development
 
 Run the focused test suite:

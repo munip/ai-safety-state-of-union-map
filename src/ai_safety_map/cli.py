@@ -21,7 +21,7 @@ from ai_safety_map.evidence import (
     list_evidence,
     save_statement_candidates,
 )
-from ai_safety_map.ingest import load_json, scan_source
+from ai_safety_map.ingest import load_json, scan_source, validate_sources
 from ai_safety_map.report import write_report
 from ai_safety_map.review import apply_review, list_reviews
 from ai_safety_map.relationships import (
@@ -38,6 +38,10 @@ from ai_safety_map.relationships import (
 )
 from ai_safety_map.storage import (
     connect,
+    list_source_health,
+    record_source_attempt,
+    record_source_failure,
+    record_source_success,
     save_records,
     save_source_metadata,
     save_taxonomy,
@@ -58,6 +62,13 @@ def build_parser() -> argparse.ArgumentParser:
     scan.add_argument("--database", type=Path, default=DEFAULT_DB)
     scan.add_argument("--sources", type=Path, default=DEFAULT_SOURCES)
     scan.add_argument("--taxonomy", type=Path, default=DEFAULT_TAXONOMY)
+    validate = subparsers.add_parser(
+        "validate-sources",
+        help="Validate source configuration without fetching pages",
+    )
+    validate.add_argument("--sources", type=Path, default=DEFAULT_SOURCES)
+    health = subparsers.add_parser("health", help="Show the latest status of each configured source")
+    health.add_argument("--database", type=Path, default=DEFAULT_DB)
     report = subparsers.add_parser("report", help="Generate an offline Markdown report")
     report.add_argument("--database", type=Path, default=DEFAULT_DB)
     report.add_argument("--output", type=Path, default=DEFAULT_REPORT)
@@ -231,7 +242,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         if args.command == "scan":
-            sources = load_json(args.sources)
+            sources = validate_sources(load_json(args.sources))
             taxonomy_version, taxonomy = load_taxonomy(args.taxonomy)
             taxonomy_document = load_json(args.taxonomy)
             effective_date = (
@@ -241,32 +252,76 @@ def main() -> int:
             )
             article_count = 0
             statement_count = 0
+            failed_sources: list[str] = []
             with connect(args.database) as connection:
                 save_taxonomy(connection, taxonomy_version, taxonomy, effective_date)
                 for source in sources:
                     save_source_metadata(connection, source)
-                    scan = scan_source(source, taxonomy)
-                    max_articles = int(source.get("max_articles", 12))
-                    complete_index = (
-                        bool(source.get("index_complete", False))
-                        and scan.complete_index
-                        and len(scan.records) < max_articles
-                    )
-                    save_records(
-                        connection,
-                        scan.records,
-                        taxonomy_version,
-                        index_complete=complete_index,
-                    )
-                    for article, _ in scan.records:
-                        statements = extract_statements(article, taxonomy_version)
-                        save_statement_candidates(connection, article, statements)
-                        statement_count += len(statements)
-                    article_count += len(scan.records)
+                    record_source_attempt(connection, source["id"])
+                    try:
+                        scan = scan_source(source, taxonomy)
+                        max_articles = int(source.get("max_articles", 12))
+                        complete_index = (
+                            bool(source.get("index_complete", False))
+                            and scan.complete_index
+                            and len(scan.records) < max_articles
+                        )
+                        save_records(
+                            connection,
+                            scan.records,
+                            taxonomy_version,
+                            index_complete=complete_index,
+                        )
+                        for article, _ in scan.records:
+                            statements = extract_statements(article, taxonomy_version)
+                            save_statement_candidates(connection, article, statements)
+                            statement_count += len(statements)
+                        article_count += len(scan.records)
+                    except (OSError, ValueError, RuntimeError) as error:
+                        record_source_failure(connection, source["id"], str(error))
+                        failed_sources.append(source["id"])
+                        print(f"Source {source['id']} failed: {error}", file=sys.stderr)
+                        continue
+                    record_source_success(connection, source["id"])
+                topic_reviews = connection.execute(
+                    """
+                    SELECT COUNT(*) FROM topic_candidates
+                    WHERE review_status = 'candidate' AND is_current = 1
+                    """
+                ).fetchone()[0]
+                evidence_reviews = connection.execute(
+                    """
+                    SELECT COUNT(*) FROM evidence_statements
+                    WHERE review_status = 'candidate' AND is_current = 1
+                    """
+                ).fetchone()[0]
             print(
                 f"Processed {article_count} article records and {statement_count} "
-                f"statement candidates into {args.database}."
+                f"statement candidates into {args.database}; "
+                f"{len(failed_sources)} source failures."
             )
+            print(
+                f"Review queue: {topic_reviews} topic candidates and "
+                f"{evidence_reviews} evidence statements need attention."
+            )
+            return 1 if failed_sources else 0
+        if args.command == "health":
+            with connect(args.database) as connection:
+                health_rows = list_source_health(connection)
+            if not health_rows:
+                print("No sources are registered.")
+            for row in health_rows:
+                source_id, name, status, attempted, succeeded, failures, error = row
+                status = status or "not scanned"
+                print(f"{source_id} - {name}: {status}")
+                if attempted:
+                    print(f"  Last attempt: {attempted}")
+                if succeeded:
+                    print(f"  Last success: {succeeded}")
+                if failures:
+                    print(f"  Consecutive failures: {failures}")
+                if error:
+                    print(f"  Last error: {error}")
             return 0
         if args.command == "report":
             filters = ReportFilters(
@@ -286,6 +341,10 @@ def main() -> int:
                 if dated_output != args.output:
                     write_report(connection, dated_output, filters)
             print(f"Wrote report to {args.output} and dated report to {dated_output}.")
+            return 0
+        if args.command == "validate-sources":
+            sources = validate_sources(load_json(args.sources))
+            print(f"Validated {len(sources)} source configurations.")
             return 0
         if args.command == "evaluate-extractor":
             dataset = load_json(args.dataset)

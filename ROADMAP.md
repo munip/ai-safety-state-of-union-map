@@ -82,10 +82,14 @@ The next planned phase is operational reliability and source expansion, with sch
 
 ### Phase 6 — Operations and expansion
 
+**Status: Complete.** Added strict source-configuration validation, bounded retries for transient fetch failures, persistent per-source health and failure history, nonzero scan results when any source fails, review-queue notices, taxonomy change guidance, and a Windows daily-run script with transcript logging. Scheduling remains an operator action; no multi-user service or external notification integration is enabled without an access-control and deployment specification.
+
 - Add scheduled daily discovery after reliable per-source checkpoints, retries, rate limits, monitoring, and review notifications are in place.
 - Add new labs and AI-safety organizations through source configuration and validation, not source-specific assumptions in core code.
 - Deploy a multi-user API/UI only after access control, database migration, backup, and data-retention needs are specified.
 - Maintain source health checks, taxonomy changelog, extraction quality metrics, and reproducible report snapshots.
+
+Daily discovery can be enabled using the documented Windows Task Scheduler setup after operators review source terms and runtime requirements. Failures are visible through `ai-safety-map health`, scan exit codes, and dated reports; pending review counts are emitted for local notification/logging.
 
 ## Data model (target)
 

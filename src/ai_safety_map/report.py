@@ -14,6 +14,7 @@ from ai_safety_map.analysis import (
     list_urgency_evidence,
     publication_analysis,
 )
+from ai_safety_map.storage import list_source_health
 
 
 def render_report(
@@ -41,7 +42,8 @@ def render_report(
     ).fetchall()
     recent_changes = connection.execute(
         """
-        SELECT source_id, completed_at, new_count, changed_count, removed_count
+        SELECT source_id, completed_at, new_count, changed_count, removed_count,
+               status, error
         FROM scan_runs ORDER BY id DESC LIMIT 20
         """
     ).fetchall()
@@ -149,8 +151,12 @@ def render_report(
     ).fetchone()[0]
     analysis = publication_analysis(connection, filters)
     urgency_assessments = list_urgency_assessments(connection, filters)
+    source_health = list_source_health(connection)
     last_run = connection.execute(
-        "SELECT completed_at, article_count FROM scan_runs ORDER BY id DESC LIMIT 1"
+        """
+        SELECT completed_at, article_count FROM scan_runs
+        WHERE status = 'success' ORDER BY id DESC LIMIT 1
+        """
     ).fetchone()
 
     lines = [
@@ -217,13 +223,32 @@ def render_report(
         )
     else:
         lines.append("- No completed source scans.")
+    lines.extend(["", "## Source health (collection-wide)", ""])
+    if source_health:
+        for source_id, name, status, attempted, succeeded, failures, error in source_health:
+            lines.append(f"- {name} (`{source_id}`): {status or 'not scanned'}")
+            if attempted:
+                lines.append(f"  - Last attempt: {attempted}")
+            if succeeded:
+                lines.append(f"  - Last success: {succeeded}")
+            if failures:
+                lines.append(f"  - Consecutive failures: {failures}")
+            if error:
+                lines.append(f"  - Last error: {error.replace(chr(10), ' ').replace(chr(13), ' ')}")
+    else:
+        lines.append("- No source health records.")
     lines.extend(["", "## Recent source changes (collection-wide)", ""])
     lines.append("These scan summaries are global and are not restricted by report filters.")
     if recent_changes:
-        lines.extend(
-            f"- {source_id} at {completed_at}: {new} new, {changed} changed, {removed} removed"
-            for source_id, completed_at, new, changed, removed in recent_changes
-        )
+        for source_id, completed_at, new, changed, removed, status, error in recent_changes:
+            if status == "failed":
+                summary = (error or "No error details recorded.").replace("\r", " ").replace("\n", " ")
+                lines.append(f"- {source_id} at {completed_at}: FAILED - {summary}")
+            else:
+                lines.append(
+                    f"- {source_id} at {completed_at}: "
+                    f"{new} new, {changed} changed, {removed} removed"
+                )
     else:
         lines.append("- No completed source scans.")
     lines.extend(["", "## Unreviewed topic candidates", ""])
