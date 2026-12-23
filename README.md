@@ -69,13 +69,33 @@ ai-safety-map evaluate-extractor
 
 The scanner is idempotent on canonical article URLs and records content hashes, observed document versions, per-source checkpoints, and new/changed/removed status. Each index has configurable link and page caps; the broader indexes currently allow up to 100 links per scan. Preserve the SQLite database between runs to retain history. Nonstandard pagination and automatic removal detection for incomplete indexes remain future work.
 
+Record source-supported links between reviewed evidence statements, and model releases with evidence-backed lineage:
+
+```powershell
+ai-safety-map relationship add --database data/state.db `
+  --source-statement 12 --target-statement 18 --type contradicts `
+  --source-span "The papers report different outcomes." `
+  --explanation "The independent result challenges the publisher's evaluation." `
+  --submitted-by "reviewer-name"
+ai-safety-map relationship list --database data/state.db
+ai-safety-map relationship apply --database data/state.db --id 3 `
+  --decision accept --reviewer "reviewer-name" `
+  --summary "The cited passages address the same evaluation." --confidence 0.8
+ai-safety-map model release-add --database data/state.db `
+  --organization "Example Lab" --model-name "Example" --version "v2" `
+  --date 2026-03-01 --evidence-id 18 --submitted-by "reviewer-name"
+ai-safety-map model release-list --database data/state.db
+```
+
+Lineage proposals use `ai-safety-map model lineage-add` and can be listed or reviewed with `lineage-list` and `lineage-apply`. Releases and relationships require accepted, current evidence statements; accepted assessments and links appear in the report only while their supporting source version is current. A reviewed causal relationship is a reviewer interpretation, not proof of causation.
+
 ## Project plan
 
 See [ROADMAP.md](ROADMAP.md) for the staged research, data, visualization, and automation plan, including source coverage and safeguards against false precision.
 
 ## Data and interpretation
 
-The SQLite database stores source metadata, article records and versions, topic-match candidates, sentence-level evidence candidates, review decisions, and per-source scan checkpoints. Article records include publisher, document type, canonical URL, publication/update/retrieval dates, content hashes, and a model/system version when explicitly available. Evidence candidates retain exact source text, character offsets, PDF page locators, evidence stream, and taxonomy version.
+The SQLite database stores normalized source metadata, versioned taxonomy nodes, article records and versions, topic-match candidates, sentence-level evidence candidates, reviewed topic assessments, evidence relationships, model releases and lineage, review history, and per-source scan checkpoints. Article records include publisher, document type, canonical URL, publication/update/retrieval dates, content hashes, and a model/system version when explicitly available. Evidence candidates retain exact source text, character offsets, PDF page locators, evidence stream, and taxonomy version.
 
 The project distinguishes source type from evidence quality. Frontier-lab publications may contain claims, results, policy commitments, or descriptions of evaluations. Independent research publications may contain measurements or critiques, but are not automatically ground truth. Reports must preserve that distinction and cite the original article.
 

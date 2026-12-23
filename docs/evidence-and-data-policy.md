@@ -21,6 +21,8 @@ Review summaries describe what the source says; they must not turn a source's as
 
 Sentence-level evidence candidates use deterministic rules to suggest one of four labels: publisher claim, observed measurement, external critique, or policy commitment. Candidate labels are not conclusions. Preserve exact source text and offsets, retain PDF page locators, and require a human decision before reporting a statement as an accepted finding. Reviewer-provided method, result, and limitation fields remain attributable to that review. The labeled evaluation set is a small regression check, not evidence that the extractor generalizes to all sources.
 
+Relationships connect two accepted, current evidence statements and retain a source span, explanation, reviewer decision, and optional confidence. Record direction explicitly in interpretation; do not infer causal relationships from co-occurrence or treat a reviewed causal link as proof of causation. Model releases and lineage links also require accepted, current evidence. A link should remain a candidate until reviewed, and reports omit accepted links when their cited evidence comes from an outdated document version.
+
 ## Collection and retention
 
 - Fetch public pages only; do not bypass authentication, access controls, or paywalls.

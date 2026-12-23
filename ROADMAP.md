@@ -59,11 +59,15 @@ The next planned phase is to normalize evidence, taxonomy tags, model lineage, a
 
 ### Phase 4 — Temporal data and relationships
 
+**Status: Complete.** Added normalized source and taxonomy records, reviewed topic assessments with content hashes, append-only review events, source-linked evidence relationships, evidence-backed model releases and lineage, and report/CLI workflows. Accepted relationships and lineage links are excluded when their cited evidence is no longer current.
+
 - Keep the initial relational store (SQLite for local MVP; PostgreSQL for a shared service) as the system of record.
 - Add normalized tables for sources, documents/versions, evidence statements, taxonomy nodes, reviewed tags, relationships, and review history.
 - Represent each relationship with direction/type, date, source span, explanation, confidence, and reviewer status. Keep causal edges separate from association or co-occurrence.
 - Add model/release lineage and compare successive versions only when evidence supports the comparison.
 - Introduce a graph database only if measured query needs justify duplicating graph data; generate graph views from the relational source of truth.
+
+The next planned phase is analysis and reporting, including filters, trends, and explicit reviewer assessments without false precision.
 
 ### Phase 5 — Analysis and reporting
 
