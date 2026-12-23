@@ -26,9 +26,13 @@ class Article:
     source_name: str
     organization: str
     evidence_stream: str
+    document_type: str
     url: str
+    canonical_url: str
     title: str
     published_at: str | None
+    updated_at: str | None
+    model_version: str | None
     summary: str
     text: str
     retrieved_at: str
@@ -42,6 +46,7 @@ class PageParser(HTMLParser):
         self.h1_parts: list[str] = []
         self.paragraphs: list[str] = []
         self.meta: dict[str, str] = {}
+        self.canonical_link: str | None = None
         self._active: str | None = None
         self._parts: list[str] = []
 
@@ -59,6 +64,8 @@ class PageParser(HTMLParser):
             value = attributes.get("content")
             if key and value:
                 self.meta[key] = value.strip()
+        elif tag == "link" and "canonical" in (attributes.get("rel") or "").lower().split():
+            self.canonical_link = attributes.get("href")
         elif tag == "time" and attributes.get("datetime"):
             self.meta.setdefault("time:datetime", attributes["datetime"])
 
@@ -183,21 +190,37 @@ def discover_article_urls(source: dict[str, str], listing_html: str) -> list[str
     return urls
 
 
-def parse_article(source: dict[str, str], url: str, html: str) -> Article:
+def _normalize_timestamp(value: str | None) -> str | None:
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).isoformat()
+    except ValueError:
+        return None
+
+
+def parse_article(source: dict[str, Any], url: str, html: str) -> Article:
     parser = PageParser()
     parser.feed(html)
     title = parser.h1_parts[0] if parser.h1_parts else (parser.title_parts[0] if parser.title_parts else "")
     summary = parser.meta.get("description") or parser.meta.get("og:description") or ""
-    published = (
+    published = _normalize_timestamp(
         parser.meta.get("article:published_time")
         or parser.meta.get("datepublished")
+        or parser.meta.get("og:published_time")
         or parser.meta.get("time:datetime")
     )
-    if published:
-        try:
-            published = datetime.fromisoformat(published.replace("Z", "+00:00")).isoformat()
-        except ValueError:
-            published = None
+    updated = _normalize_timestamp(
+        parser.meta.get("article:modified_time")
+        or parser.meta.get("og:updated_time")
+        or parser.meta.get("datemodified")
+    )
+    article_url = canonicalize(url)
+    canonical_url = article_url
+    if parser.canonical_link:
+        candidate_url = canonicalize(urljoin(article_url, parser.canonical_link))
+        if urlsplit(candidate_url).hostname == source["host"]:
+            canonical_url = candidate_url
     text = "\n".join(parser.paragraphs)
     if not summary and parser.paragraphs:
         summary = parser.paragraphs[0][:500]
@@ -206,9 +229,13 @@ def parse_article(source: dict[str, str], url: str, html: str) -> Article:
         source_name=source["name"],
         organization=source["organization"],
         evidence_stream=source["evidence_stream"],
-        url=canonicalize(url),
-        title=title or url,
+        document_type=source.get("document_type", "article"),
+        url=article_url,
+        canonical_url=canonical_url,
+        title=title or article_url,
         published_at=published,
+        updated_at=updated,
+        model_version=source.get("model_version"),
         summary=summary[:1000],
         text=text[:100_000],
         retrieved_at=datetime.now(timezone.utc).isoformat(),

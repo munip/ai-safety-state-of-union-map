@@ -6,11 +6,12 @@ An evidence-first project for tracking how frontier AI labs describe safety work
 
 The first version is a small Python command-line tool. It discovers a capped set of recent article links from four public research/blog indexes, fetches article metadata and text for transient matching, stores metadata and candidate matches in a local SQLite database, and writes a Markdown report.
 
-The MVP is intentionally conservative:
+The first release is intentionally conservative:
 
 - Anthropic and OpenAI articles are recorded as **frontier-lab claims**.
 - METR and Redwood Research articles are recorded as **independent observations**; this label does not mean independently verified ground truth.
 - Topic matches are **unreviewed candidates**, not extracted or verified claims.
+- The versioned starter taxonomy is grounded in the supplied map and linked primary references. It is an evolving working classification, not an exhaustive ontology.
 - Challenge weights and causal relationships are not inferred from article counts or keyword frequency.
 - The initial crawler covers the four configured article indexes. It does not yet parse model/system-card PDFs, Anthropic's Responsible Scaling Policy history, or every archive page.
 - Collection fetches public pages only. Review source terms and robots policies before expanding collection.
@@ -37,6 +38,19 @@ ai-safety-map scan --database data/state.db --sources data/sources.json --taxono
 ai-safety-map report --database data/state.db --output reports/latest.md
 ```
 
+Review topic candidates manually:
+
+```powershell
+ai-safety-map review list --database data/state.db
+ai-safety-map review apply --database data/state.db --taxonomy data/taxonomy.json `
+  --url "https://example.org/research" --topic goal-misgeneralization `
+  --decision accept --reviewer "reviewer-name" `
+  --summary "The source describes a specified goal failing to generalize." `
+  --excerpt "Paste a short supporting passage from the cited source."
+```
+
+Use `--decision reject`, `--decision classify` (add a missed topic), or `--decision reclassify --new-topic <id>` as appropriate. Accepted classifications require both a concise source-grounded summary and an excerpt. The original article URL remains attached to every review.
+
 The scanner is idempotent on canonical article URLs. Each index is capped at 12 links per scan; re-running it updates records still present on the configured listing pages. Preserve the SQLite database between runs to retain history. This is not yet a complete since-last-run crawler: pagination, source checkpoints, and documents that fall off an index are planned follow-up work.
 
 ## Project plan
@@ -45,9 +59,11 @@ See [ROADMAP.md](ROADMAP.md) for the staged research, data, visualization, and a
 
 ## Data and interpretation
 
-The SQLite database stores source metadata, article records, topic-match candidates, and scan timestamps. Every topic candidate links back to a source article. A matching keyword is only a navigation aid; it is not evidence that an article makes a particular claim.
+The SQLite database stores source metadata, article records, versioned topic-match candidates, review decisions, and scan timestamps. Article records include publisher, document type, canonical URL, publication/update/retrieval dates, and a model/system version when explicitly available. Every candidate and review links back to a source article.
 
 The project distinguishes source type from evidence quality. Frontier-lab publications may contain claims, results, policy commitments, or descriptions of evaluations. Independent research publications may contain measurements or critiques, but are not automatically ground truth. Reports must preserve that distinction and cite the original article.
+
+See [docs/evidence-and-data-policy.md](docs/evidence-and-data-policy.md) for collection, citation, review, and retention rules. Taxonomy references are listed in [data/references.json](data/references.json).
 
 ## Development
 

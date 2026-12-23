@@ -1,0 +1,32 @@
+# Evidence, Citation, and Data Policy
+
+## Evidence streams
+
+- **Frontier-lab claim:** a statement, result, evaluation summary, or policy commitment published by a developer or frontier lab. This label records who made the statement; it does not certify the statement.
+- **Independent observation:** a measurement, evaluation, replication, or critique published by an independent research organization. Independence does not make a result ground truth; methods, scope, and limitations still matter.
+
+Do not label either stream simply as "truth" or "actual." Reports must retain the stream label and link to the original source.
+
+## Document metadata
+
+Record the publisher, source, document type, canonical URL, publication date, last-updated date, retrieval date, and model/system version when the source explicitly provides them. Unknown values stay null; do not infer model versions or dates from surrounding context.
+
+Current document types include research blog posts, research reports, model/system cards, policies, and other source documents. Add a new type only when a source requires it and document its meaning.
+
+## Topic and evidence review
+
+Automated keyword matches are candidates only. A reviewer may accept or reject a candidate, add a missed topic, or reclassify a candidate. Accepted entries require a concise summary and a short excerpt or source passage that supports the classification. Preserve the article URL and reviewer identity/date alongside the decision.
+
+Review summaries describe what the source says; they must not turn a source's assertion into an independently established fact. A co-occurring phrase, keyword count, or article frequency is not a causal relationship or a severity score.
+
+## Collection and retention
+
+- Fetch public pages only; do not bypass authentication, access controls, or paywalls.
+- Respect each source's robots policy and terms. The crawler uses a one-request-per-second per-host delay.
+- Keep full page text transient for matching. Persist bibliographic metadata, a short excerpt, and reviewer-authored analytical summaries; do not store or republish full article bodies by default.
+- Generated databases and reports are local outputs and must remain out of source control unless deliberately reviewed for publication.
+- Follow the publisher's terms and applicable copyright rules. Use links and brief, necessary excerpts rather than reproducing source material. This policy is operational guidance, not legal advice.
+
+## Taxonomy provenance
+
+The versioned taxonomy begins with the user-provided broad-area map and cites a small set of primary research and governance references in `data/references.json`. It is a working classification, not an exhaustive or universally accepted ontology. Taxonomy edits should update the version, rationale, and relevant references.
