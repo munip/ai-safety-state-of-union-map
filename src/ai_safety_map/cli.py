@@ -1,10 +1,18 @@
 from __future__ import annotations
 
 import argparse
+from datetime import date
 import json
 from pathlib import Path
 import sys
 
+from ai_safety_map.analysis import (
+    ReportFilters,
+    URGENCY_RUBRIC,
+    create_urgency_assessment,
+    list_urgency_assessments,
+    list_urgency_evidence,
+)
 from ai_safety_map.evidence import (
     STATEMENT_TYPES,
     apply_evidence_review,
@@ -53,6 +61,16 @@ def build_parser() -> argparse.ArgumentParser:
     report = subparsers.add_parser("report", help="Generate an offline Markdown report")
     report.add_argument("--database", type=Path, default=DEFAULT_DB)
     report.add_argument("--output", type=Path, default=DEFAULT_REPORT)
+    report.add_argument("--dated-output", type=Path)
+    report.add_argument("--topic")
+    report.add_argument(
+        "--stream",
+        choices=["frontier_claim", "independent_observation"],
+    )
+    report.add_argument("--source")
+    report.add_argument("--model")
+    report.add_argument("--since", help="Include publication dates on or after YYYY-MM-DD")
+    report.add_argument("--until", help="Include publication dates on or before YYYY-MM-DD")
     review = subparsers.add_parser("review", help="Review automated topic candidates")
     review_commands = review.add_subparsers(dest="review_command", required=True)
     queue = review_commands.add_parser("list", help="List candidates or reviewed topic tags")
@@ -146,6 +164,34 @@ def build_parser() -> argparse.ArgumentParser:
     lineage_apply.add_argument("--reviewer", required=True)
     lineage_apply.add_argument("--summary", required=True)
     lineage_apply.add_argument("--confidence", type=float)
+    urgency = subparsers.add_parser(
+        "urgency",
+        help="Record and inspect explicit reviewer urgency assessments",
+    )
+    urgency_commands = urgency.add_subparsers(dest="urgency_command", required=True)
+    urgency_add = urgency_commands.add_parser("add", help="Record a topic urgency assessment")
+    urgency_add.add_argument("--database", type=Path, default=DEFAULT_DB)
+    urgency_add.add_argument("--topic", required=True)
+    urgency_add.add_argument("--taxonomy-version", required=True)
+    urgency_add.add_argument("--period-start", required=True)
+    urgency_add.add_argument("--period-end", required=True)
+    urgency_add.add_argument(
+        "--score",
+        type=int,
+        choices=range(1, 6),
+        required=True,
+        help="1=monitor, 2=low, 3=moderate, 4=high, 5=critical",
+    )
+    urgency_add.add_argument("--confidence", type=float, required=True)
+    urgency_add.add_argument("--rationale", required=True)
+    urgency_add.add_argument("--uncertainty", required=True)
+    urgency_add.add_argument("--reviewer", required=True)
+    urgency_add.add_argument("--evidence-id", type=int, action="append", required=True)
+    urgency_list = urgency_commands.add_parser("list", help="List current urgency assessments")
+    urgency_list.add_argument("--database", type=Path, default=DEFAULT_DB)
+    urgency_list.add_argument("--topic")
+    urgency_list.add_argument("--since")
+    urgency_list.add_argument("--until")
     return parser
 
 
@@ -223,9 +269,23 @@ def main() -> int:
             )
             return 0
         if args.command == "report":
+            filters = ReportFilters(
+                topic=args.topic,
+                evidence_stream=args.stream,
+                source=args.source,
+                model=args.model,
+                since=args.since,
+                until=args.until,
+            )
+            filters.validate()
+            dated_output = args.dated_output or args.output.with_name(
+                f"{date.today().isoformat()}.md"
+            )
             with connect(args.database) as connection:
-                write_report(connection, args.output)
-            print(f"Wrote report to {args.output}.")
+                write_report(connection, args.output, filters)
+                if dated_output != args.output:
+                    write_report(connection, dated_output, filters)
+            print(f"Wrote report to {args.output} and dated report to {dated_output}.")
             return 0
         if args.command == "evaluate-extractor":
             dataset = load_json(args.dataset)
@@ -356,8 +416,8 @@ def main() -> int:
                     if not releases:
                         print("No model releases recorded.")
                     for row in releases:
-                        release_id, organization, name, version, date, statement, canonical, url = row
-                        print(f"#{release_id} {organization} {name} {version} ({date})")
+                        release_id, organization, name, version, release_date, statement, canonical, url = row
+                        print(f"#{release_id} {organization} {name} {version} ({release_date})")
                         print(f"  Evidence: {canonical or url} - {statement}")
                 elif args.model_command == "lineage-add":
                     lineage_id = create_model_lineage(
@@ -403,6 +463,53 @@ def main() -> int:
                         confidence=args.confidence,
                     )
                     print(f"Recorded {args.decision} review for model lineage #{args.id}.")
+            return 0
+        if args.command == "urgency":
+            with connect(args.database) as connection:
+                if args.urgency_command == "add":
+                    assessment_id = create_urgency_assessment(
+                        connection,
+                        topic_id=args.topic,
+                        taxonomy_version=args.taxonomy_version,
+                        period_start=args.period_start,
+                        period_end=args.period_end,
+                        urgency_score=args.score,
+                        confidence=args.confidence,
+                        rationale=args.rationale,
+                        uncertainty=args.uncertainty,
+                        reviewer=args.reviewer,
+                        evidence_statement_ids=args.evidence_id,
+                    )
+                    print(f"Recorded urgency assessment #{assessment_id}.")
+                else:
+                    filters = ReportFilters(
+                        topic=args.topic,
+                        since=args.since,
+                        until=args.until,
+                    )
+                    assessments = list_urgency_assessments(connection, filters)
+                    if not assessments:
+                        print("No matching urgency assessments.")
+                    for row in assessments:
+                        (
+                            assessment_id, topic_id, category, version, period_start,
+                            period_end, score, confidence, rationale, uncertainty,
+                            reviewer, reviewed_at,
+                        ) = row
+                        print(
+                            f"#{assessment_id} {category} ({topic_id}; taxonomy {version}) "
+                            f"{period_start} to {period_end}: urgency {score}/5 "
+                            f"({URGENCY_RUBRIC[score].split(':', 1)[0]})"
+                        )
+                        print(f"  Confidence: {confidence:.2f}; reviewed by {reviewer} on {reviewed_at}")
+                        print(f"  Rationale: {rationale}")
+                        print(f"  Uncertainty: {uncertainty}")
+                        for evidence in list_urgency_evidence(connection, assessment_id):
+                            evidence_id, text, locator, title, canonical, url = evidence
+                            citation = canonical or url
+                            if locator and locator.startswith("page:"):
+                                citation += f"#page={locator.split(':', 1)[1]}"
+                            print(f'  Evidence #{evidence_id}: "{text}" ({title}: {citation})')
             return 0
         with connect(args.database) as connection:
             if args.review_command == "list":

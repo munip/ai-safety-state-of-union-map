@@ -156,6 +156,31 @@ CREATE TABLE IF NOT EXISTS topic_assessments (
     FOREIGN KEY (taxonomy_version, topic_id)
         REFERENCES taxonomy_topics(version, topic_id)
 );
+CREATE TABLE IF NOT EXISTS topic_urgency_assessments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    topic_id TEXT NOT NULL,
+    taxonomy_version TEXT NOT NULL,
+    period_start TEXT NOT NULL,
+    period_end TEXT NOT NULL,
+    urgency_score INTEGER NOT NULL CHECK (urgency_score BETWEEN 1 AND 5),
+    confidence REAL NOT NULL CHECK (confidence >= 0 AND confidence <= 1),
+    rationale TEXT NOT NULL,
+    uncertainty TEXT NOT NULL,
+    reviewer TEXT NOT NULL,
+    reviewed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    is_current INTEGER NOT NULL DEFAULT 1 CHECK (is_current IN (0, 1)),
+    CHECK (period_start <= period_end),
+    FOREIGN KEY (taxonomy_version, topic_id)
+        REFERENCES taxonomy_topics(version, topic_id)
+);
+CREATE INDEX IF NOT EXISTS idx_urgency_assessment_topic_period
+    ON topic_urgency_assessments (topic_id, period_start, period_end, is_current);
+CREATE TABLE IF NOT EXISTS urgency_assessment_evidence (
+    assessment_id INTEGER NOT NULL
+        REFERENCES topic_urgency_assessments(id) ON DELETE CASCADE,
+    evidence_statement_id INTEGER NOT NULL REFERENCES evidence_statements(id),
+    PRIMARY KEY (assessment_id, evidence_statement_id)
+);
 CREATE TABLE IF NOT EXISTS evidence_relationships (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     source_statement_id INTEGER NOT NULL REFERENCES evidence_statements(id),

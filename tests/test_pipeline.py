@@ -1,12 +1,20 @@
 from __future__ import annotations
 
+from datetime import date
 import json
 from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
+from unittest.mock import patch
 
-from ai_safety_map.cli import load_taxonomy
+from ai_safety_map.cli import load_taxonomy, main
+from ai_safety_map.analysis import (
+    ReportFilters,
+    create_urgency_assessment,
+    list_urgency_assessments,
+    publication_analysis,
+)
 from ai_safety_map.evidence import (
     apply_evidence_review,
     evaluate_dataset,
@@ -25,7 +33,7 @@ from ai_safety_map.ingest import (
     scan_source,
     scan_sources,
 )
-from ai_safety_map.report import render_report
+from ai_safety_map.report import render_report, write_report
 from ai_safety_map.review import apply_review, list_reviews
 from ai_safety_map.relationships import (
     create_model_lineage,
@@ -712,6 +720,181 @@ class PipelineTests(unittest.TestCase):
                         rationale="Invalid chronology.",
                         submitted_by="submitter",
                     )
+
+    def test_analysis_filters_attention_and_writes_a_monthly_chart(self) -> None:
+        independent_source = {
+            **SOURCE,
+            "id": "independent-example",
+            "name": "Independent Example",
+            "organization": "Independent Example",
+            "evidence_stream": "independent_observation",
+        }
+        first = parse_article(
+            SOURCE,
+            "https://example.org/blog/2026/first/",
+            """
+            <html><head><meta property="article:published_time"
+            content="2026-01-15T00:00:00Z"></head>
+            <body><h1>First report</h1><p>Human oversight is measured.</p></body></html>
+            """,
+        )
+        second = parse_article(
+            independent_source,
+            "https://example.org/blog/2026/second/",
+            """
+            <html><head><meta property="article:published_time"
+            content="2026-02-15T00:00:00Z"></head>
+            <body><h1>Second report</h1><p>Mechanistic interpretability study.</p></body></html>
+            """,
+        )
+        with tempfile.TemporaryDirectory() as temp_dir:
+            database = Path(temp_dir) / "state.db"
+            output = Path(temp_dir) / "reports" / "filtered.md"
+            filters = ReportFilters(
+                topic="oversight",
+                evidence_stream="frontier_claim",
+                source="example",
+                model="Example-v1",
+                since="2026-01-01",
+                until="2026-01-31",
+            )
+            with connect(database) as connection:
+                save_source_metadata(connection, SOURCE)
+                save_source_metadata(connection, independent_source)
+                save_taxonomy(connection, "1.0.0", TAXONOMY)
+                save_records(
+                    connection,
+                    [
+                        (first, find_topic_candidates(first.text, TAXONOMY)),
+                        (second, find_topic_candidates(second.text, TAXONOMY)),
+                    ],
+                    "1.0.0",
+                )
+                connection.execute(
+                    "UPDATE articles SET model_version = ? WHERE url = ?",
+                    ("Example-v1", first.url),
+                )
+                analysis = publication_analysis(connection, filters)
+                report = render_report(connection, filters, "filtered.svg")
+                write_report(connection, output, filters)
+            self.assertEqual(analysis["monthly"], [("2026-01", "frontier_claim", 1)])
+            self.assertEqual(analysis["sources"], [("example", "Example Lab", 1)])
+            self.assertIn("topic: `oversight`", report)
+            self.assertIn("First report", report)
+            self.assertNotIn("Second report", report)
+            self.assertIn("not a measure of risk", report)
+            self.assertTrue(output.with_suffix(".svg").exists())
+            self.assertIn("<svg", output.with_suffix(".svg").read_text(encoding="utf-8"))
+            self.assertIn("filtered.svg", output.read_text(encoding="utf-8"))
+            with patch(
+                "sys.argv",
+                [
+                    "ai-safety-map",
+                    "report",
+                    "--database",
+                    str(database),
+                    "--output",
+                    str(output),
+                    "--topic",
+                    "oversight",
+                ],
+            ):
+                self.assertEqual(main(), 0)
+            dated_output = output.with_name(f"{date.today().isoformat()}.md")
+            self.assertTrue(dated_output.exists())
+            self.assertTrue(dated_output.with_suffix(".svg").exists())
+
+    def test_urgency_assessments_require_current_citations_and_retain_history(self) -> None:
+        article = parse_article(
+            SOURCE,
+            "https://example.org/blog/2026/evaluation/",
+            "<h1>Evaluation</h1><p>In our evaluation, the model completed 4 of 10 tasks.</p>",
+        )
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with connect(Path(temp_dir) / "state.db") as connection:
+                save_taxonomy(connection, "1.0.0", TAXONOMY)
+                save_records(connection, [(article, [])], "1.0.0")
+                candidates = extract_statements(article, "1.0.0")
+                save_statement_candidates(connection, article, candidates)
+                statement_id = connection.execute(
+                    "SELECT id FROM evidence_statements LIMIT 1"
+                ).fetchone()[0]
+                with self.assertRaisesRegex(ValueError, "accepted, current"):
+                    create_urgency_assessment(
+                        connection,
+                        topic_id="oversight",
+                        taxonomy_version="1.0.0",
+                        period_start="2026-01-01",
+                        period_end="2026-03-31",
+                        urgency_score=4,
+                        confidence=0.7,
+                        rationale="A review rationale.",
+                        uncertainty="The evaluation is small.",
+                        reviewer="reviewer-5",
+                        evidence_statement_ids=[statement_id],
+                    )
+                apply_evidence_review(
+                    connection,
+                    statement_id=statement_id,
+                    decision="accept",
+                    reviewer="reviewer-5",
+                    summary="The source reports a measured result.",
+                )
+                first_id = create_urgency_assessment(
+                    connection,
+                    topic_id="oversight",
+                    taxonomy_version="1.0.0",
+                    period_start="2026-01-01",
+                    period_end="2026-03-31",
+                    urgency_score=4,
+                    confidence=0.7,
+                    rationale="The evaluation has meaningful limitations.",
+                    uncertainty="The sample is small and not independently replicated.",
+                    reviewer="reviewer-5",
+                    evidence_statement_ids=[statement_id],
+                )
+                second_id = create_urgency_assessment(
+                    connection,
+                    topic_id="oversight",
+                    taxonomy_version="1.0.0",
+                    period_start="2026-01-01",
+                    period_end="2026-03-31",
+                    urgency_score=3,
+                    confidence=0.8,
+                    rationale="A revised review narrows the concern.",
+                    uncertainty="Long-term effects remain unknown.",
+                    reviewer="reviewer-6",
+                    evidence_statement_ids=[statement_id],
+                )
+                assessment_state = dict(
+                    connection.execute(
+                        "SELECT id, is_current FROM topic_urgency_assessments"
+                    ).fetchall()
+                )
+                current = list_urgency_assessments(
+                    connection,
+                    ReportFilters(topic="oversight", since="2026-02-01"),
+                )
+                report = render_report(connection)
+                changed_article = parse_article(
+                    SOURCE,
+                    article.url,
+                    "<h1>Evaluation</h1><p>In our evaluation, the model completed 5 of 10 tasks.</p>",
+                )
+                save_records(connection, [(changed_article, [])], "1.0.0")
+                save_statement_candidates(
+                    connection,
+                    changed_article,
+                    extract_statements(changed_article, "1.0.0"),
+                )
+                stale_assessments = list_urgency_assessments(connection)
+            self.assertEqual(assessment_state, {first_id: 0, second_id: 1})
+            self.assertEqual(len(current), 1)
+            self.assertEqual(current[0][6], 3)
+            self.assertIn("urgency 3/5", report)
+            self.assertIn("Long-term effects remain unknown.", report)
+            self.assertIn(article.url, report)
+            self.assertEqual(stale_assessments, [])
 
     def test_old_database_migrates_metadata_and_review_columns(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:

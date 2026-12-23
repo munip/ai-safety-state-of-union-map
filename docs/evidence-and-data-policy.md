@@ -23,6 +23,8 @@ Sentence-level evidence candidates use deterministic rules to suggest one of fou
 
 Relationships connect two accepted, current evidence statements and retain a source span, explanation, reviewer decision, and optional confidence. Record direction explicitly in interpretation; do not infer causal relationships from co-occurrence or treat a reviewed causal link as proof of causation. Model releases and lineage links also require accepted, current evidence. A link should remain a candidate until reviewed, and reports omit accepted links when their cited evidence comes from an outdated document version.
 
+Publication counts and reviewer-assessed urgency are separate measures. The report's urgency rubric is explicit and ordinal: **1 Monitor** (no near-term mitigation change indicated), **2 Low** (targeted monitoring or investigation), **3 Moderate** (documented mitigation work during the period), **4 High** (prioritized mitigation, testing, or oversight), and **5 Critical** (immediate mitigation or governance action recommended by the reviewer). The score is a time-bounded expert judgment, not a calibrated probability or severity derived from article counts. Every entry requires rationale, uncertainty, reviewer confidence, a taxonomy version, an assessment period, and links to accepted/current evidence; replacing an assessment preserves the superseded record.
+
 ## Collection and retention
 
 - Fetch public pages only; do not bypass authentication, access controls, or paywalls.
