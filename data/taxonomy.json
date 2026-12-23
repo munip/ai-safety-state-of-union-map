@@ -1,68 +1,379 @@
-[
-  {
-    "id": "interpretability",
-    "category": "Interpretability",
-    "pillar": "alignment",
-    "keywords": ["mechanistic interpretability", "sae", "sparse autoencoder", "circuits", "probing", "representation engineering"]
+{
+  "version": "1.0.0",
+  "effective_date": "2026-12-23",
+  "pillar_definitions": {
+    "alignment": "Research about making learned systems pursue or express intended objectives and values.",
+    "control": "Methods for limiting risks from capable systems through oversight, protocols, containment, or intervention, including when behavior is untrusted.",
+    "both": "A cross-cutting topic that can inform alignment research and control practice; this is not a third evidence stream."
   },
-  {
-    "id": "evaluations",
-    "category": "Evals & benchmarks",
-    "pillar": "both",
-    "keywords": ["safety evaluation", "dangerous capability", "benchmark", "capability elicitation", "human uplift", "eval awareness"]
-  },
-  {
-    "id": "oversight",
-    "category": "Oversight and monitoring",
-    "pillar": "control",
-    "keywords": ["scalable oversight", "monitorability", "monitoring", "oversight", "auditing", "human oversight"]
-  },
-  {
-    "id": "agent-control",
-    "category": "Agent safety and control",
-    "pillar": "control",
-    "keywords": ["agent control", "sandboxing", "permissions", "tool use", "long-horizon", "multi-agent", "incident analysis"]
-  },
-  {
-    "id": "deception-and-scheming",
-    "category": "Deception and scheming",
-    "pillar": "alignment",
-    "keywords": ["deception", "scheming", "covert", "situational awareness", "evaluation awareness", "sleeper agent"]
-  },
-  {
-    "id": "collusion",
-    "category": "Collusion and multi-agent misalignment",
-    "pillar": "alignment",
-    "keywords": ["collusion", "swarm misalignment", "multi-agent misalignment", "covert coordination"]
-  },
-  {
-    "id": "reward-and-objectives",
-    "category": "Reward specification and goal generalization",
-    "pillar": "alignment",
-    "keywords": ["reward hacking", "reward specification", "goal misgeneralization", "reward misspecification", "reinforcement learning"]
-  },
-  {
-    "id": "robustness",
-    "category": "Robustness and adversarial",
-    "pillar": "both",
-    "keywords": ["jailbreak", "prompt injection", "adversarial training", "distribution shift", "guardrail", "unlearning"]
-  },
-  {
-    "id": "governance",
-    "category": "Governance and policy",
-    "pillar": "both",
-    "keywords": ["compute governance", "standards and audits", "international coordination", "liability", "release policy", "incident reporting"]
-  },
-  {
-    "id": "security",
-    "category": "Security and cyber",
-    "pillar": "control",
-    "keywords": ["model weight security", "infrastructure hardening", "insider threat", "supply chain", "cyber evaluation"]
-  },
-  {
-    "id": "biosecurity",
-    "category": "Biosecurity",
-    "pillar": "both",
-    "keywords": ["bio uplift", "synthesis screening", "pathogen surveillance", "biosafety", "biosecurity"]
-  }
-]
+  "topics": [
+    {
+      "id": "mechanistic-interpretability",
+      "category": "Interpretability",
+      "pillar": "alignment",
+      "description": "Reverse-engineering model internals to identify the mechanisms that produce behaviors.",
+      "keywords": ["mechanistic interpretability", "mechanistic understanding", "model internals"],
+      "reference_ids": ["user-broad-area-map", "sae-features"]
+    },
+    {
+      "id": "sae-features",
+      "category": "Interpretability",
+      "pillar": "alignment",
+      "description": "Finding and interpreting internal features, including sparse-autoencoder decompositions.",
+      "keywords": ["sparse autoencoder", "sparse autoencoders", "sae feature", "sae features", "interpretable features"],
+      "reference_ids": ["user-broad-area-map", "sae-features"]
+    },
+    {
+      "id": "circuits",
+      "category": "Interpretability",
+      "pillar": "alignment",
+      "description": "Identifying interacting model components and causal circuits that implement computations.",
+      "keywords": ["mechanistic circuit", "causal circuit", "circuits analysis"],
+      "reference_ids": ["user-broad-area-map", "sae-features"]
+    },
+    {
+      "id": "probing",
+      "category": "Interpretability",
+      "pillar": "alignment",
+      "description": "Testing what information is represented in activations using probes or related readouts.",
+      "keywords": ["probing", "linear probe", "activation probe"],
+      "reference_ids": ["user-broad-area-map"]
+    },
+    {
+      "id": "cot-faithfulness",
+      "category": "Interpretability",
+      "pillar": "both",
+      "description": "Assessing whether a model's stated reasoning is faithful to the processes that caused its answer.",
+      "keywords": ["chain-of-thought faithfulness", "cot faithfulness", "faithful chain of thought"],
+      "reference_ids": ["user-broad-area-map", "ai-control"]
+    },
+    {
+      "id": "representation-engineering",
+      "category": "Interpretability",
+      "pillar": "alignment",
+      "description": "Steering or modifying model behavior through controlled changes to internal representations.",
+      "keywords": ["representation engineering", "activation steering", "representation steering"],
+      "reference_ids": ["user-broad-area-map"]
+    },
+    {
+      "id": "dangerous-capability-evals",
+      "category": "Evals & benchmarks",
+      "pillar": "control",
+      "description": "Evaluations designed to measure capabilities that could enable severe harm.",
+      "keywords": ["dangerous capability evaluation", "dangerous capability eval", "extreme risk evaluation"],
+      "reference_ids": ["user-broad-area-map", "extreme-risk-evals"]
+    },
+    {
+      "id": "scheming-deception-evals",
+      "category": "Evals & benchmarks",
+      "pillar": "both",
+      "description": "Evaluations of deceptive, scheming, sabotage, or oversight-evading behavior.",
+      "keywords": ["scheming evaluation", "deception evaluation", "sabotage evaluation", "eval for scheming"],
+      "reference_ids": ["user-broad-area-map", "ai-control", "learned-optimization"]
+    },
+    {
+      "id": "benchmark-design",
+      "category": "Evals & benchmarks",
+      "pillar": "both",
+      "description": "Designing valid, robust benchmarks and measurement protocols for safety-relevant properties.",
+      "keywords": ["benchmark design", "safety benchmark", "evaluation benchmark"],
+      "reference_ids": ["user-broad-area-map", "extreme-risk-evals"]
+    },
+    {
+      "id": "capability-elicitation",
+      "category": "Evals & benchmarks",
+      "pillar": "control",
+      "description": "Methods for eliciting a model's capabilities so evaluations do not mistake hidden capability for absence.",
+      "keywords": ["capability elicitation", "eliciting capabilities", "capability elicitation strategy"],
+      "reference_ids": ["user-broad-area-map", "extreme-risk-evals"]
+    },
+    {
+      "id": "human-uplift",
+      "category": "Evals & benchmarks",
+      "pillar": "control",
+      "description": "Measuring whether and how much model assistance increases human performance on risky tasks.",
+      "keywords": ["human uplift", "human uplift study", "uplift study"],
+      "reference_ids": ["user-broad-area-map", "extreme-risk-evals"]
+    },
+    {
+      "id": "eval-infrastructure",
+      "category": "Evals & benchmarks",
+      "pillar": "control",
+      "description": "Infrastructure, tooling, and operational practices for reliable safety evaluations.",
+      "keywords": ["evaluation infrastructure", "eval infrastructure", "evaluation harness"],
+      "reference_ids": ["user-broad-area-map", "extreme-risk-evals"]
+    },
+    {
+      "id": "agent-oversight",
+      "category": "Agent safety",
+      "pillar": "control",
+      "description": "Human and automated oversight of systems acting over multiple steps or through tools.",
+      "keywords": ["agent oversight", "oversight of agents", "agent monitoring"],
+      "reference_ids": ["user-broad-area-map", "ai-control"]
+    },
+    {
+      "id": "tool-computer-use",
+      "category": "Agent safety",
+      "pillar": "control",
+      "description": "Safety risks and mitigations for agents using software tools, browsers, or computers.",
+      "keywords": ["tool use", "computer use agent", "computer-using agent", "tool-using agent"],
+      "reference_ids": ["user-broad-area-map", "ai-control"]
+    },
+    {
+      "id": "sandboxing-permissions",
+      "category": "Agent safety",
+      "pillar": "control",
+      "description": "Sandboxing, permissions, and containment boundaries that constrain agent actions.",
+      "keywords": ["sandboxing", "sandboxed agent", "permissions system", "least privilege"],
+      "reference_ids": ["user-broad-area-map", "ai-control"]
+    },
+    {
+      "id": "multi-agent-dynamics",
+      "category": "Agent safety",
+      "pillar": "both",
+      "description": "Emergent safety properties of interactions among multiple AI systems or human-AI teams.",
+      "keywords": ["multi-agent dynamics", "multi-agent system", "multi-agent interaction", "agent coordination"],
+      "reference_ids": ["user-broad-area-map", "ai-control"]
+    },
+    {
+      "id": "long-horizon-tasks",
+      "category": "Agent safety",
+      "pillar": "control",
+      "description": "Safety and reliability for tasks involving extended sequences of actions or delayed feedback.",
+      "keywords": ["long-horizon task", "long horizon task", "long-running agent", "extended-horizon"],
+      "reference_ids": ["user-broad-area-map", "ai-control"]
+    },
+    {
+      "id": "incident-analysis",
+      "category": "Agent safety",
+      "pillar": "control",
+      "description": "Analyzing incidents and near misses involving deployed agents or agentic systems.",
+      "keywords": ["agent incident", "agent incident analysis", "near miss analysis"],
+      "reference_ids": ["user-broad-area-map"]
+    },
+    {
+      "id": "scalable-oversight",
+      "category": "Alignment theory",
+      "pillar": "both",
+      "description": "Methods for providing effective supervision as model capability or task complexity exceeds human capacity.",
+      "keywords": ["scalable oversight", "oversight at scale", "superhuman oversight"],
+      "reference_ids": ["user-broad-area-map", "constitutional-ai", "ai-control"]
+    },
+    {
+      "id": "reward-specification",
+      "category": "Alignment theory",
+      "pillar": "alignment",
+      "description": "Specifying objectives and reward signals so optimization promotes intended behavior.",
+      "keywords": ["reward specification", "reward misspecification", "objective specification", "specification gaming"],
+      "reference_ids": ["user-broad-area-map", "learned-optimization"]
+    },
+    {
+      "id": "learning-from-feedback",
+      "category": "Alignment theory",
+      "pillar": "alignment",
+      "description": "Training and alignment methods that learn from human or AI-generated feedback.",
+      "keywords": ["learning from feedback", "ai feedback", "reinforcement learning from human feedback", "rlhf"],
+      "reference_ids": ["user-broad-area-map", "constitutional-ai"]
+    },
+    {
+      "id": "agent-foundations",
+      "category": "Alignment theory",
+      "pillar": "alignment",
+      "description": "Foundational questions about agency, objectives, optimization, and robustly aligned behavior.",
+      "keywords": ["agent foundations", "learned optimizer", "mesa-optimization", "mesa optimizer"],
+      "reference_ids": ["user-broad-area-map", "learned-optimization"]
+    },
+    {
+      "id": "goal-misgeneralization",
+      "category": "Alignment theory",
+      "pillar": "alignment",
+      "description": "Cases where a learned system pursues an unintended goal while retaining strong task performance.",
+      "keywords": ["goal misgeneralization", "misgeneralized goal", "goal generalization"],
+      "reference_ids": ["user-broad-area-map", "goal-misgeneralization"]
+    },
+    {
+      "id": "model-organisms",
+      "category": "Alignment theory",
+      "pillar": "alignment",
+      "description": "Purpose-built models or training setups used to study mechanisms of misalignment and alignment.",
+      "keywords": ["model organism", "model organisms", "alignment organism"],
+      "reference_ids": ["user-broad-area-map", "learned-optimization"]
+    },
+    {
+      "id": "jailbreak-resistance",
+      "category": "Robustness & adversarial",
+      "pillar": "both",
+      "description": "Resistance to adversarial prompts that attempt to bypass intended safety behavior.",
+      "keywords": ["jailbreak resistance", "jailbreak robustness", "jailbreak attack"],
+      "reference_ids": ["user-broad-area-map", "extreme-risk-evals"]
+    },
+    {
+      "id": "adversarial-training",
+      "category": "Robustness & adversarial",
+      "pillar": "both",
+      "description": "Training methods that improve behavior under adversarial or deliberately difficult inputs.",
+      "keywords": ["adversarial training", "adversarially trained", "red-team training"],
+      "reference_ids": ["user-broad-area-map"]
+    },
+    {
+      "id": "prompt-injection",
+      "category": "Robustness & adversarial",
+      "pillar": "control",
+      "description": "Attacks that use untrusted content to redirect a model or agent away from its intended instructions.",
+      "keywords": ["prompt injection", "indirect prompt injection", "instruction injection"],
+      "reference_ids": ["user-broad-area-map", "ai-control"]
+    },
+    {
+      "id": "unlearning",
+      "category": "Robustness & adversarial",
+      "pillar": "both",
+      "description": "Methods for removing or suppressing learned capabilities, information, or behaviors.",
+      "keywords": ["machine unlearning", "unlearning method", "model unlearning"],
+      "reference_ids": ["user-broad-area-map"]
+    },
+    {
+      "id": "distribution-shift",
+      "category": "Robustness & adversarial",
+      "pillar": "alignment",
+      "description": "Behavior changes when deployment inputs or environments differ from training conditions.",
+      "keywords": ["distribution shift", "out-of-distribution generalization", "out of distribution"],
+      "reference_ids": ["user-broad-area-map", "goal-misgeneralization"]
+    },
+    {
+      "id": "guardrails-filters",
+      "category": "Robustness & adversarial",
+      "pillar": "control",
+      "description": "Runtime safeguards and filters intended to prevent unsafe inputs, outputs, or actions.",
+      "keywords": ["guardrail", "guardrails", "safety filter", "output filter"],
+      "reference_ids": ["user-broad-area-map", "ai-control"]
+    },
+    {
+      "id": "compute-governance",
+      "category": "Governance & policy",
+      "pillar": "control",
+      "description": "Governance measures concerning compute access, tracking, reporting, or thresholds.",
+      "keywords": ["compute governance", "compute threshold", "compute reporting"],
+      "reference_ids": ["user-broad-area-map", "nist-ai-rmf"]
+    },
+    {
+      "id": "standards-audits",
+      "category": "Governance & policy",
+      "pillar": "both",
+      "description": "Standards, audits, and assurance processes for AI safety and risk management.",
+      "keywords": ["safety standard", "ai audit", "independent audit", "assurance framework"],
+      "reference_ids": ["user-broad-area-map", "nist-ai-rmf"]
+    },
+    {
+      "id": "international-coordination",
+      "category": "Governance & policy",
+      "pillar": "both",
+      "description": "Cross-border coordination on AI safety policy, evaluation, and risk response.",
+      "keywords": ["international coordination", "cross-border coordination", "international ai safety"],
+      "reference_ids": ["user-broad-area-map"]
+    },
+    {
+      "id": "liability",
+      "category": "Governance & policy",
+      "pillar": "both",
+      "description": "Legal responsibility and liability arrangements for AI-related harms and safety failures.",
+      "keywords": ["ai liability", "liability framework", "liability for ai"],
+      "reference_ids": ["user-broad-area-map"]
+    },
+    {
+      "id": "release-access-policy",
+      "category": "Governance & policy",
+      "pillar": "both",
+      "description": "Policies governing model release, access, deployment, and staged availability.",
+      "keywords": ["release policy", "access policy", "staged release", "model release decision"],
+      "reference_ids": ["user-broad-area-map", "nist-ai-rmf"]
+    },
+    {
+      "id": "incident-reporting",
+      "category": "Governance & policy",
+      "pillar": "control",
+      "description": "Processes and obligations for reporting AI safety incidents and near misses.",
+      "keywords": ["incident reporting", "ai incident report", "incident disclosure"],
+      "reference_ids": ["user-broad-area-map", "nist-ai-rmf"]
+    },
+    {
+      "id": "model-weight-security",
+      "category": "Security & cyber",
+      "pillar": "control",
+      "description": "Protecting model weights and related artifacts from theft or unauthorized access.",
+      "keywords": ["model weight security", "weight security", "model weights theft"],
+      "reference_ids": ["user-broad-area-map"]
+    },
+    {
+      "id": "infrastructure-hardening",
+      "category": "Security & cyber",
+      "pillar": "control",
+      "description": "Security controls that harden infrastructure used to train, evaluate, or serve models.",
+      "keywords": ["infrastructure hardening", "compute infrastructure security", "secure infrastructure"],
+      "reference_ids": ["user-broad-area-map"]
+    },
+    {
+      "id": "insider-threat",
+      "category": "Security & cyber",
+      "pillar": "control",
+      "description": "Risks from insiders misusing access to AI systems, infrastructure, or sensitive information.",
+      "keywords": ["insider threat", "insider risk", "malicious insider"],
+      "reference_ids": ["user-broad-area-map"]
+    },
+    {
+      "id": "supply-chain",
+      "category": "Security & cyber",
+      "pillar": "control",
+      "description": "Security risks across the hardware, software, data, and service supply chain.",
+      "keywords": ["supply chain security", "software supply chain", "model supply chain"],
+      "reference_ids": ["user-broad-area-map"]
+    },
+    {
+      "id": "offensive-cyber-evals",
+      "category": "Security & cyber",
+      "pillar": "control",
+      "description": "Evaluations of capabilities relevant to offensive cyber activity and associated safeguards.",
+      "keywords": ["offensive cyber evaluation", "cyber capability evaluation", "cyber eval"],
+      "reference_ids": ["user-broad-area-map", "extreme-risk-evals"]
+    },
+    {
+      "id": "bio-uplift-evals",
+      "category": "Biosecurity",
+      "pillar": "control",
+      "description": "Evaluations of whether model assistance increases access to or proficiency in biological tasks.",
+      "keywords": ["bio uplift", "biological uplift", "bio capability evaluation"],
+      "reference_ids": ["user-broad-area-map", "extreme-risk-evals"]
+    },
+    {
+      "id": "synthesis-screening",
+      "category": "Biosecurity",
+      "pillar": "control",
+      "description": "Screening and controls for ordering or synthesizing biological materials.",
+      "keywords": ["synthesis screening", "gene synthesis screening", "nucleic acid screening"],
+      "reference_ids": ["user-broad-area-map", "extreme-risk-evals"]
+    },
+    {
+      "id": "pathogen-surveillance",
+      "category": "Biosecurity",
+      "pillar": "control",
+      "description": "Monitoring and detection systems for pathogen-related risks and unusual activity.",
+      "keywords": ["pathogen surveillance", "biological threat monitoring", "pathogen monitoring"],
+      "reference_ids": ["user-broad-area-map"]
+    },
+    {
+      "id": "model-safeguards-bio",
+      "category": "Biosecurity",
+      "pillar": "control",
+      "description": "Model-level mitigations intended to reduce assistance for biological misuse.",
+      "keywords": ["bio safeguards", "biological safeguards", "biosecurity safeguard", "bio misuse safeguard"],
+      "reference_ids": ["user-broad-area-map", "extreme-risk-evals"]
+    },
+    {
+      "id": "biosecurity-policy",
+      "category": "Biosecurity",
+      "pillar": "both",
+      "description": "Policies and governance measures for reducing risks of biological misuse involving AI.",
+      "keywords": ["biosecurity policy", "biological security policy", "ai biosecurity policy"],
+      "reference_ids": ["user-broad-area-map", "extreme-risk-evals"]
+    }
+  ]
+}

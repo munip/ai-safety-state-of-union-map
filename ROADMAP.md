@@ -26,10 +26,14 @@ Maintain a dated, source-linked map of AI safety topics, relationships, and repo
 
 ### Phase 1 — Evidence and taxonomy foundations
 
+**Status: Complete.** The repository now includes a versioned taxonomy and cited references, explicit evidence/citation/retention policy, document provenance metadata, and a human review workflow that preserves decisions across rescans and database upgrades.
+
 - Refine a versioned taxonomy from the supplied map and literature review. Start with interpretability, evaluations, agent safety/control, alignment theory, robustness, governance, security/cyber, and biosecurity where technically relevant.
 - Define labels for the two evidence streams and record publisher, document type, model/system version, publication date, retrieval date, and canonical URL.
 - Add a review workflow for accepting, rejecting, or editing candidate topic tags and for capturing concise, source-grounded summaries.
 - Establish citation, copyright, retention, and source-collection rules.
+
+The next planned phase is source coverage and document extraction, including system cards, policy versions, linked PDFs, and resumable crawl checkpoints.
 
 ### Phase 2 — Source coverage and document extraction
 

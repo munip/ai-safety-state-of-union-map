@@ -1,0 +1,60 @@
+{
+  "references": [
+    {
+      "id": "user-broad-area-map",
+      "citation": "User-provided AI Safety broad areas map",
+      "year": null,
+      "url": null,
+      "relevance": "Starting map of technical and governance topic areas; taxonomy definitions and boundaries remain subject to review."
+    },
+    {
+      "id": "ai-control",
+      "citation": "Greenblatt et al. (2023), AI Control: Improving Safety Despite Intentional Subversion",
+      "year": 2023,
+      "url": "https://arxiv.org/abs/2312.06942",
+      "relevance": "Protocols for controlling risks from an untrusted model, including monitoring, trusted models, and robustness to intentional subversion."
+    },
+    {
+      "id": "goal-misgeneralization",
+      "citation": "Shah et al. (2022), Goal Misgeneralization: Why Correct Specifications Aren't Enough For Correct Goals",
+      "year": 2022,
+      "url": "https://arxiv.org/abs/2210.01790",
+      "relevance": "Defines goal misgeneralization and connects it to failures under novel test conditions."
+    },
+    {
+      "id": "learned-optimization",
+      "citation": "Hubinger et al. (2019), Risks from Learned Optimization in Advanced Machine Learning Systems",
+      "year": 2019,
+      "url": "https://arxiv.org/abs/1906.01820",
+      "relevance": "Analyzes mesa-optimization, learned objectives, and questions about how learned optimizers may differ from training objectives."
+    },
+    {
+      "id": "extreme-risk-evals",
+      "citation": "Shevlane et al. (2023), Model evaluation for extreme risks",
+      "year": 2023,
+      "url": "https://arxiv.org/abs/2305.15324",
+      "relevance": "Motivates evaluation of dangerous capabilities and the role of elicitation and measurement in extreme-risk assessment."
+    },
+    {
+      "id": "sae-features",
+      "citation": "Cunningham et al. (2023), Sparse Autoencoders Find Highly Interpretable Features in Language Models",
+      "year": 2023,
+      "url": "https://arxiv.org/abs/2309.08600",
+      "relevance": "Provides an example of sparse-autoencoder feature discovery and mechanistic interpretability research."
+    },
+    {
+      "id": "constitutional-ai",
+      "citation": "Bai et al. (2022), Constitutional AI: Harmlessness from AI Feedback",
+      "year": 2022,
+      "url": "https://arxiv.org/abs/2212.08073",
+      "relevance": "Describes training with AI feedback and principles as an example of feedback-based alignment methods."
+    },
+    {
+      "id": "nist-ai-rmf",
+      "citation": "NIST (2023), Artificial Intelligence Risk Management Framework (AI RMF 1.0)",
+      "year": 2023,
+      "url": "https://nvlpubs.nist.gov/nistpubs/ai/NIST.AI.100-1.pdf",
+      "relevance": "A voluntary framework for describing and managing AI risks; used here as a governance reference, not a technical safety taxonomy."
+    }
+  ]
+}
