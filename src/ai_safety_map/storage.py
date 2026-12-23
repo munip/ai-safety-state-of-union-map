@@ -69,6 +69,41 @@ CREATE TABLE IF NOT EXISTS source_checkpoints (
     last_seen_url TEXT NOT NULL,
     article_count INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS evidence_statements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    article_url TEXT NOT NULL REFERENCES articles(url) ON DELETE CASCADE,
+    source_hash TEXT NOT NULL,
+    statement_type TEXT NOT NULL CHECK (
+        statement_type IN (
+            'publisher_claim', 'observed_measurement',
+            'external_critique', 'policy_commitment'
+        )
+    ),
+    statement_text TEXT NOT NULL,
+    char_start INTEGER NOT NULL CHECK (char_start >= 0),
+    char_end INTEGER NOT NULL CHECK (char_end > char_start),
+    source_locator TEXT,
+    subject TEXT,
+    model_version TEXT,
+    statement_date TEXT,
+    method TEXT,
+    result TEXT,
+    limitations TEXT,
+    evidence_stream TEXT NOT NULL
+        CHECK (evidence_stream IN ('frontier_claim', 'independent_observation')),
+    taxonomy_version TEXT NOT NULL,
+    extraction_method TEXT NOT NULL,
+    confidence REAL CHECK (confidence IS NULL OR (confidence >= 0 AND confidence <= 1)),
+    review_status TEXT NOT NULL DEFAULT 'candidate'
+        CHECK (review_status IN ('candidate', 'accepted', 'rejected')),
+    review_summary TEXT,
+    reviewer TEXT,
+    reviewed_at TEXT,
+    is_current INTEGER NOT NULL DEFAULT 1 CHECK (is_current IN (0, 1)),
+    UNIQUE (article_url, source_hash, char_start, char_end, statement_type)
+);
+CREATE INDEX IF NOT EXISTS idx_evidence_review_queue
+    ON evidence_statements (review_status, is_current);
 """
 
 

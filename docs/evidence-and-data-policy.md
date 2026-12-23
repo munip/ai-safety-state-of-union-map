@@ -19,6 +19,8 @@ Automated keyword matches are candidates only. A reviewer may accept or reject a
 
 Review summaries describe what the source says; they must not turn a source's assertion into an independently established fact. A co-occurring phrase, keyword count, or article frequency is not a causal relationship or a severity score.
 
+Sentence-level evidence candidates use deterministic rules to suggest one of four labels: publisher claim, observed measurement, external critique, or policy commitment. Candidate labels are not conclusions. Preserve exact source text and offsets, retain PDF page locators, and require a human decision before reporting a statement as an accepted finding. Reviewer-provided method, result, and limitation fields remain attributable to that review. The labeled evaluation set is a small regression check, not evidence that the extractor generalizes to all sources.
+
 ## Collection and retention
 
 - Fetch public pages only; do not bypass authentication, access controls, or paywalls.

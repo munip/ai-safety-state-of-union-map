@@ -53,6 +53,20 @@ ai-safety-map review apply --database data/state.db --taxonomy data/taxonomy.jso
 
 Use `--decision reject`, `--decision classify` (add a missed topic), or `--decision reclassify --new-topic <id>` as appropriate. Accepted classifications require both a concise source-grounded summary and an excerpt. The original article URL remains attached to every review.
 
+The scanner also creates deterministic, rule-based evidence-statement candidates. These are sentence-level suggestions, not verified claims:
+
+```powershell
+ai-safety-map evidence list --database data/state.db
+ai-safety-map evidence apply --database data/state.db --id 12 `
+  --decision accept --reviewer "reviewer-name" `
+  --summary "The statement reports a measured evaluation result." `
+  --type observed_measurement --method "Benchmark evaluation" `
+  --result "4 of 10 tasks completed" --limitations "Small test set"
+ai-safety-map evaluate-extractor
+```
+
+`evaluate-extractor` reports precision, recall, and F1 on the small labeled set in `data/evidence-evaluation.json`. Keep extracted statements in the review queue unless a human accepts them; the CLI does not auto-publish extractor output.
+
 The scanner is idempotent on canonical article URLs and records content hashes, observed document versions, per-source checkpoints, and new/changed/removed status. Each index has configurable link and page caps; the broader indexes currently allow up to 100 links per scan. Preserve the SQLite database between runs to retain history. Nonstandard pagination and automatic removal detection for incomplete indexes remain future work.
 
 ## Project plan
@@ -61,7 +75,7 @@ See [ROADMAP.md](ROADMAP.md) for the staged research, data, visualization, and a
 
 ## Data and interpretation
 
-The SQLite database stores source metadata, article records, versioned topic-match candidates, review decisions, and scan timestamps. Article records include publisher, document type, canonical URL, publication/update/retrieval dates, and a model/system version when explicitly available. Every candidate and review links back to a source article.
+The SQLite database stores source metadata, article records and versions, topic-match candidates, sentence-level evidence candidates, review decisions, and per-source scan checkpoints. Article records include publisher, document type, canonical URL, publication/update/retrieval dates, content hashes, and a model/system version when explicitly available. Evidence candidates retain exact source text, character offsets, PDF page locators, evidence stream, and taxonomy version.
 
 The project distinguishes source type from evidence quality. Frontier-lab publications may contain claims, results, policy commitments, or descriptions of evaluations. Independent research publications may contain measurements or critiques, but are not automatically ground truth. Reports must preserve that distinction and cite the original article.
 
