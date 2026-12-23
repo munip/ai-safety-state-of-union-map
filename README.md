@@ -33,11 +33,13 @@ ai-safety-map scan
 ai-safety-map report
 ```
 
-By default, the database is `data/state.db` and the report is `reports/latest.md`. Both are local/generated and ignored by Git. Options:
+By default, the database is `data/state.db`; report writes `reports/latest.md`, a date-stamped report, and matching SVG chart files. Generated outputs and the database are local and ignored by Git. Filter reports by topic, evidence stream, source ID, model/version, or publication date:
 
 ```powershell
 ai-safety-map scan --database data/state.db --sources data/sources.json --taxonomy data/taxonomy.json
 ai-safety-map report --database data/state.db --output reports/latest.md
+ai-safety-map report --topic interpretability --stream independent_observation `
+  --source metr-blog --since 2024-01-01 --until 2026-12-31
 ```
 
 Review topic candidates manually:
@@ -68,6 +70,19 @@ ai-safety-map evaluate-extractor
 `evaluate-extractor` reports precision, recall, and F1 on the small labeled set in `data/evidence-evaluation.json`. Keep extracted statements in the review queue unless a human accepts them; the CLI does not auto-publish extractor output.
 
 The scanner is idempotent on canonical article URLs and records content hashes, observed document versions, per-source checkpoints, and new/changed/removed status. Each index has configurable link and page caps; the broader indexes currently allow up to 100 links per scan. Preserve the SQLite database between runs to retain history. Nonstandard pagination and automatic removal detection for incomplete indexes remain future work.
+
+Urgency assessments are explicit reviewer judgments, never inferred from mentions or publication volume. They require a taxonomy topic, time window, confidence, rationale, uncertainty, and at least one accepted/current evidence statement:
+
+```powershell
+ai-safety-map urgency add --database data/state.db --topic interpretability `
+  --taxonomy-version 1.0.0 --period-start 2026-01-01 --period-end 2026-06-30 `
+  --score 3 --confidence 0.7 --reviewer "reviewer-name" `
+  --rationale "Why this concern merits the selected priority." `
+  --uncertainty "What evidence or scope limitations remain." --evidence-id 18
+ai-safety-map urgency list --database data/state.db --topic interpretability
+```
+
+The five-point rubric is Monitor, Low, Moderate, High, and Critical; confidence records the reviewer's confidence in that assessment. Each assessment links directly to cited source statements. New assessments for the same topic, taxonomy version, and period supersede but do not erase earlier reviews.
 
 Record source-supported links between reviewed evidence statements, and model releases with evidence-backed lineage:
 

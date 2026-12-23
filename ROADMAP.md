@@ -71,10 +71,14 @@ The next planned phase is analysis and reporting, including filters, trends, and
 
 ### Phase 5 — Analysis and reporting
 
+**Status: Complete.** Added report filters for topic, evidence stream, source, model/version, and publication dates; publication-attention tables and monthly SVG charts; a separate five-point, reviewer-entered urgency assessment with cited evidence and uncertainty; and date-stamped report outputs with trend caveats and unresolved-candidate counts.
+
 - Build filters and plots by topic, evidence stream, source, model/version, and time.
 - Show publication attention separately from assessed challenge severity and confidence.
 - Allow expert-reviewed, explicitly defined urgency/weight assessments with rationale, source links, and uncertainty; do not infer weight from mention counts.
 - Generate a dated report per run containing new/changed documents, reviewed findings, unresolved candidates, trend caveats, and direct citations.
+
+The next planned phase is operational reliability and source expansion, with scheduling gated on observability, retries, and review notifications.
 
 ### Phase 6 — Operations and expansion
 
@@ -92,6 +96,7 @@ The next planned phase is analysis and reporting, including filters, trends, and
 | Evidence statement | document, exact source span/page, concise summary, statement type, extraction/review status |
 | Topic | stable id, parent, definition, aliases, taxonomy version |
 | Topic assessment | evidence statement, topic, reviewer, confidence, rationale |
+| Urgency assessment | topic, reviewer, time window, explicit rubric score, confidence, rationale, uncertainty, evidence links |
 | Relationship | source/target topics, relation type, direction, time/model scope, evidence span, confidence, review status |
 | Run | source, start/end time, checkpoint, counts, errors, software/taxonomy versions |
 
