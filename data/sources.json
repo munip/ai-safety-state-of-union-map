@@ -8,7 +8,7 @@
     "listing_url": "https://alignment.anthropic.com/",
     "host": "alignment.anthropic.com",
     "path_pattern": "^/\\d{4}/[^/]+/?$",
-    "max_articles": 12
+    "max_articles": 100
   },
   {
     "id": "openai-safety-alignment",
@@ -18,19 +18,19 @@
     "document_type": "research_blog_post",
     "listing_url": "https://openai.com/safety-alignment/",
     "host": "openai.com",
-    "path_pattern": "^/safety-alignment/[^/]+/?$",
-    "max_articles": 12
+    "path_patterns": ["^/safety-alignment/[^/]+/?$", "^/index/[^/]+/?$"],
+    "max_articles": 100
   },
   {
     "id": "metr-blog",
-    "name": "METR Blog",
+    "name": "METR Research",
     "organization": "METR",
     "evidence_stream": "independent_observation",
     "document_type": "research_blog_post",
-    "listing_url": "https://metr.org/blog/",
+    "listing_url": "https://metr.org/research/",
     "host": "metr.org",
     "path_pattern": "^/blog/\\d{4}-\\d{2}-\\d{2}-[^/]+/?$",
-    "max_articles": 12
+    "max_articles": 100
   },
   {
     "id": "redwood-blog",
@@ -41,6 +41,64 @@
     "listing_url": "https://www.redwoodresearch.org/blog",
     "host": "www.redwoodresearch.org",
     "path_pattern": "^/blog/[^/]+/?$",
-    "max_articles": 12
+    "max_articles": 100
+  },
+  {
+    "id": "anthropic-system-cards",
+    "name": "Anthropic Model System Cards",
+    "organization": "Anthropic",
+    "evidence_stream": "frontier_claim",
+    "document_type": "model_system_card",
+    "listing_url": "https://www.anthropic.com/system-cards",
+    "host": "www.anthropic.com",
+    "allowed_hosts": ["www.anthropic.com", "anthropic.com", "assets.claude.com"],
+    "path_patterns": [
+      "^/document/[^/]+/?$",
+      "^/claude-[^/]+-system-card/?$",
+      "^/[a-f0-9]{32,}\\.pdf$"
+    ],
+    "max_articles": 100,
+    "index_complete": true
+  },
+  {
+    "id": "anthropic-responsible-scaling-policy",
+    "name": "Anthropic Responsible Scaling Policy",
+    "organization": "Anthropic",
+    "evidence_stream": "frontier_claim",
+    "document_type": "policy",
+    "listing_url": "https://www.anthropic.com/responsible-scaling-policy",
+    "host": "www.anthropic.com",
+    "allowed_hosts": ["www.anthropic.com", "anthropic.com", "assets.claude.com"],
+    "path_patterns": [
+      "^/responsible-scaling-policy/rsp-v[^/]+/?$",
+      "^/[a-f0-9]{32,}\\.pdf$"
+    ],
+    "max_articles": 100,
+    "index_complete": true
+  },
+  {
+    "id": "redwood-research",
+    "name": "Redwood Research",
+    "organization": "Redwood Research",
+    "evidence_stream": "independent_observation",
+    "document_type": "research_report",
+    "listing_url": "https://www.redwoodresearch.org/research",
+    "host": "www.redwoodresearch.org",
+    "path_pattern": "^/research/[^/]+/?$",
+    "max_articles": 100,
+    "index_complete": true
+  },
+  {
+    "id": "openai-model-system-cards",
+    "name": "OpenAI Model System Cards",
+    "organization": "OpenAI",
+    "evidence_stream": "frontier_claim",
+    "document_type": "model_system_card",
+    "listing_url": "https://openai.com/research/index/publication/",
+    "host": "openai.com",
+    "allowed_hosts": ["openai.com", "deploymentsafety.openai.com"],
+    "path_patterns": ["^/index/[^/]+/?$", "^/[^/]+/?$"],
+    "link_text_pattern": "system card",
+    "max_articles": 100
   }
 ]

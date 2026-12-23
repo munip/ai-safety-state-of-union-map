@@ -37,10 +37,14 @@ The next planned phase is source coverage and document extraction, including sys
 
 ### Phase 2 — Source coverage and document extraction
 
+**Status: Complete.** Added configured indexes for Anthropic and OpenAI model system cards, Anthropic Responsible Scaling Policy versions, and broader OpenAI/METR/Redwood research; added bounded HTML/PDF extraction with page references, content hashes, version history, standard next-link pagination, per-source checkpoints, and conservative removal detection. Incomplete indexes are never treated as authoritative removal lists.
+
 - Add source-specific discovery for Anthropic and OpenAI system/model cards published since 2023, Anthropic RSP versions and Alignment blog posts, OpenAI safety/alignment articles, METR reports/blogs, and Redwood Research work.
-- Handle HTML, linked PDFs, publication-date variations, pagination, canonical URLs, edits, and duplicate versions.
+- Handle HTML, linked PDFs, publication-date variations, standard next-link pagination, canonical URLs, edits, and duplicate versions.
 - Track crawl checkpoints per source; resume safely and distinguish new, changed, and removed documents.
 - Keep extraction deterministic and auditable; store extracted text only where permitted and preserve document/page references.
+
+The next planned phase is structured extraction of attributable evidence statements from the collected sources, with review gates and source spans.
 
 ### Phase 3 — Claim and observation extraction
 

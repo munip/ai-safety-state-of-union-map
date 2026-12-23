@@ -8,16 +8,32 @@ def render_report(connection: sqlite3.Connection) -> str:
     articles = connection.execute(
         """
         SELECT url, canonical_url, publisher, document_type, evidence_stream, title,
-               model_version, published_at, updated_at, summary
+               model_version, published_at, updated_at, summary, is_current, last_change
         FROM articles
         ORDER BY COALESCE(published_at, retrieved_at) DESC, title
         """
     ).fetchall()
-    totals = connection.execute(
+    checkpoints = connection.execute(
         """
-        SELECT evidence_stream, COUNT(*) FROM articles GROUP BY evidence_stream
+        SELECT source_id, completed_at, article_count, last_seen_url
+        FROM source_checkpoints ORDER BY source_id
         """
     ).fetchall()
+    recent_changes = connection.execute(
+        """
+        SELECT source_id, completed_at, new_count, changed_count, removed_count
+        FROM scan_runs ORDER BY id DESC LIMIT 20
+        """
+    ).fetchall()
+    totals = connection.execute(
+        """
+        SELECT evidence_stream, COUNT(*) FROM articles
+        WHERE is_current = 1 GROUP BY evidence_stream
+        """
+    ).fetchall()
+    removed_total = connection.execute(
+        "SELECT COUNT(*) FROM articles WHERE is_current = 0"
+    ).fetchone()[0]
     candidate_topics = connection.execute(
         """
         SELECT tc.category, COUNT(DISTINCT tc.article_url)
@@ -57,6 +73,22 @@ def render_report(connection: sqlite3.Connection) -> str:
         lines.extend(f"- {stream.replace('_', ' ').title()}: {count} articles" for stream, count in totals)
     else:
         lines.append("- No articles stored yet.")
+    lines.extend(["", "## Source checkpoints", ""])
+    if checkpoints:
+        lines.extend(
+            f"- {source_id}: completed {completed_at}; {count} documents; last URL {url}"
+            for source_id, completed_at, count, url in checkpoints
+        )
+    else:
+        lines.append("- No completed source scans.")
+    lines.extend(["", "## Recent source changes", ""])
+    if recent_changes:
+        lines.extend(
+            f"- {source_id} at {completed_at}: {new} new, {changed} changed, {removed} removed"
+            for source_id, completed_at, new, changed, removed in recent_changes
+        )
+    else:
+        lines.append("- No completed source scans.")
     lines.extend(["", "## Unreviewed topic candidates", ""])
     if candidate_topics:
         lines.extend(
@@ -85,17 +117,26 @@ def render_report(connection: sqlite3.Connection) -> str:
     lines.extend(["", "## Indexed articles", ""])
     if not articles:
         lines.append("- No articles indexed yet.")
+    if removed_total:
+        lines.append(
+            f"- {removed_total} previously indexed documents are absent from their complete source indexes."
+        )
     stream_names = {
         "frontier_claim": "Frontier-lab claim",
         "independent_observation": "Independent observation",
     }
-    for url, canonical, publisher, document_type, stream, title, model_version, published, updated, summary in articles:
+    for (
+        url, canonical, publisher, document_type, stream, title, model_version,
+        published, updated, summary, is_current, last_change
+    ) in articles:
         published_date = (published or "date unknown")[:10]
         lines.extend(
             [
                 f"### [{title}]({canonical or url})",
                 f"- Publisher: {publisher} ({stream_names.get(stream, stream)})",
                 f"- Document type: {document_type}",
+                f"- Index status: {'current' if is_current else 'removed'}",
+                f"- Last scan status: {last_change}",
                 f"- Published: {published_date}",
             ]
         )
