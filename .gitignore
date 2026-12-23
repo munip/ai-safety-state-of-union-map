@@ -10,7 +10,7 @@ venv/
 data/state.db
 data/state.db-shm
 data/state.db-wal
-reports/
+/reports/
 logs/
 dist/
 build/

@@ -12,7 +12,7 @@ import time
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import urldefrag, urljoin, urlsplit, urlunsplit
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 from urllib.robotparser import RobotFileParser
 
 from pypdf import PdfReader
@@ -20,7 +20,7 @@ from pypdf.errors import PdfReadError
 
 
 MAX_PAGE_BYTES = 3_000_000
-MAX_PDF_BYTES = 20_000_000
+MAX_PDF_BYTES = 50_000_000
 MAX_PDF_PAGES = 500
 MAX_FETCH_ATTEMPTS = 3
 MAX_RETRY_WAIT_SECONDS = 60
@@ -221,10 +221,72 @@ def _wait_for_host(host: str) -> None:
     _LAST_REQUEST_AT[host] = time.monotonic()
 
 
-def _open_with_retries(request: Request, timeout: int, host: str):
+class _SourceRedirectHandler(HTTPRedirectHandler):
+    def __init__(
+        self,
+        allowed_hosts: set[str],
+        *,
+        check_redirect_robots: bool = True,
+    ) -> None:
+        super().__init__()
+        self.allowed_hosts = {host.lower() for host in allowed_hosts}
+        self.check_redirect_robots = check_redirect_robots
+
+    def redirect_request(
+        self,
+        request: Request,
+        file: Any,
+        code: int,
+        message: str,
+        headers: Any,
+        new_url: str,
+    ) -> Request | None:
+        target_url = canonicalize(new_url)
+        target_host = urlsplit(target_url).hostname
+        if target_host is None:
+            raise RuntimeError(f"Redirect target has no host: {target_url}")
+        if target_host not in self.allowed_hosts:
+            raise RuntimeError(
+                f"Source redirected outside its configured hosts: {target_url}"
+            )
+        if self.check_redirect_robots:
+            robots = _robots_for_host(target_host, self.allowed_hosts)
+            if not robots.can_fetch(USER_AGENT, target_url):
+                raise RuntimeError(f"Robots policy disallows redirected URL {target_url}")
+        _wait_for_host(target_host)
+        return super().redirect_request(
+            request,
+            file,
+            code,
+            message,
+            headers,
+            target_url,
+        )
+
+
+def _open_with_retries(
+    request: Request,
+    timeout: int,
+    host: str,
+    allowed_hosts: set[str] | None = None,
+    *,
+    check_redirect_robots: bool = True,
+):
+    opener = (
+        build_opener(
+            _SourceRedirectHandler(
+                allowed_hosts,
+                check_redirect_robots=check_redirect_robots,
+            )
+        )
+        if allowed_hosts is not None
+        else None
+    )
     for attempt in range(MAX_FETCH_ATTEMPTS):
         _wait_for_host(host)
         try:
+            if opener:
+                return opener.open(request, timeout=timeout)
             return urlopen(request, timeout=timeout)
         except HTTPError as error:
             retryable = error.code == 429 or 500 <= error.code < 600
@@ -248,16 +310,31 @@ def _open_with_retries(request: Request, timeout: int, host: str):
     raise RuntimeError("Network request retry loop ended unexpectedly.")
 
 
-def _robots_for_host(host: str) -> RobotFileParser:
+def _robots_for_host(
+    host: str,
+    allowed_hosts: set[str] | None = None,
+) -> RobotFileParser:
     if host in _ROBOTS_CACHE:
         return _ROBOTS_CACHE[host]
+    approved_hosts = {item.lower() for item in (allowed_hosts or {host})}
+    approved_hosts.add(host.lower())
+    final_host = host.lower()
     robots_url = f"https://{host}/robots.txt"
     request = Request(robots_url, headers={"User-Agent": USER_AGENT})
     parser = RobotFileParser()
     try:
-        with _open_with_retries(request, timeout=20, host=host) as response:
-            if urlsplit(response.geturl()).hostname != host:
-                raise RuntimeError(f"Robots file redirected outside its configured host: {robots_url}")
+        with _open_with_retries(
+            request,
+            timeout=20,
+            host=host,
+            allowed_hosts=approved_hosts,
+            check_redirect_robots=False,
+        ) as response:
+            final_host = urlsplit(canonicalize(response.geturl())).hostname
+            if final_host is None or final_host not in approved_hosts:
+                raise RuntimeError(
+                    f"Robots file redirected outside its configured hosts: {robots_url}"
+                )
             content = response.read(500_001)
             if len(content) > 500_000:
                 raise RuntimeError(f"Robots file exceeds the 500000-byte limit: {robots_url}")
@@ -270,22 +347,45 @@ def _robots_for_host(host: str) -> RobotFileParser:
     except (URLError, TimeoutError) as error:
         raise RuntimeError(f"Could not read robots policy at {robots_url}: {error}") from error
     _ROBOTS_CACHE[host] = parser
+    _ROBOTS_CACHE[final_host] = parser
     return parser
 
 
-def fetch_html(url: str, expected_host: str) -> str:
+def fetch_html(
+    url: str,
+    expected_host: str,
+    allowed_hosts: set[str] | None = None,
+) -> str | bytes:
     target = canonicalize(url)
     if urlsplit(target).hostname != expected_host:
         raise ValueError(f"URL host does not match configured source host: {target}")
-    if not _robots_for_host(expected_host).can_fetch(USER_AGENT, target):
+    approved_hosts = {host.lower() for host in (allowed_hosts or {expected_host})}
+    approved_hosts.add(expected_host.lower())
+    if not _robots_for_host(expected_host, approved_hosts).can_fetch(USER_AGENT, target):
         raise RuntimeError(f"Robots policy disallows fetching {target}")
-    request = Request(target, headers={"User-Agent": USER_AGENT, "Accept": "text/html"})
+    request = Request(
+        target,
+        headers={
+            "User-Agent": USER_AGENT,
+            "Accept": "text/html, application/xhtml+xml, application/pdf;q=0.9",
+        },
+    )
     try:
-        with _open_with_retries(request, timeout=20, host=expected_host) as response:
+        with _open_with_retries(
+            request,
+            timeout=20,
+            host=expected_host,
+            allowed_hosts=approved_hosts,
+        ) as response:
             final_url = canonicalize(response.geturl())
-            if urlsplit(final_url).hostname != expected_host:
-                raise ValueError(f"Source redirected outside its configured host: {final_url}")
+            if urlsplit(final_url).hostname not in approved_hosts:
+                raise ValueError(f"Source redirected outside its configured hosts: {final_url}")
             content_type = response.headers.get_content_type()
+            if content_type == "application/pdf":
+                content = response.read(MAX_PDF_BYTES + 1)
+                if len(content) > MAX_PDF_BYTES:
+                    raise ValueError(f"PDF exceeds the {MAX_PDF_BYTES}-byte limit: {target}")
+                return content
             if content_type not in {"text/html", "application/xhtml+xml"}:
                 raise ValueError(f"Expected HTML from {target}, received {content_type}")
             content = response.read(MAX_PAGE_BYTES + 1)
@@ -297,18 +397,29 @@ def fetch_html(url: str, expected_host: str) -> str:
         raise RuntimeError(f"Could not fetch {target}: {error}") from error
 
 
-def fetch_pdf(url: str, expected_host: str) -> bytes:
+def fetch_pdf(
+    url: str,
+    expected_host: str,
+    allowed_hosts: set[str] | None = None,
+) -> bytes:
     target = canonicalize(url)
     if urlsplit(target).hostname != expected_host:
         raise ValueError(f"URL host does not match configured source host: {target}")
-    if not _robots_for_host(expected_host).can_fetch(USER_AGENT, target):
+    approved_hosts = {host.lower() for host in (allowed_hosts or {expected_host})}
+    approved_hosts.add(expected_host.lower())
+    if not _robots_for_host(expected_host, approved_hosts).can_fetch(USER_AGENT, target):
         raise RuntimeError(f"Robots policy disallows fetching {target}")
     request = Request(target, headers={"User-Agent": USER_AGENT, "Accept": "application/pdf"})
     try:
-        with _open_with_retries(request, timeout=30, host=expected_host) as response:
+        with _open_with_retries(
+            request,
+            timeout=30,
+            host=expected_host,
+            allowed_hosts=approved_hosts,
+        ) as response:
             final_url = canonicalize(response.geturl())
-            if urlsplit(final_url).hostname != expected_host:
-                raise ValueError(f"Source redirected outside its configured host: {final_url}")
+            if urlsplit(final_url).hostname not in approved_hosts:
+                raise ValueError(f"Source redirected outside its configured hosts: {final_url}")
             content_type = response.headers.get_content_type()
             if content_type != "application/pdf":
                 raise ValueError(f"Expected PDF from {target}, received {content_type}")
@@ -496,6 +607,19 @@ def find_topic_candidates(text: str, taxonomy: list[dict[str, Any]]) -> list[dic
     return candidates
 
 
+def _fetch_for_source(
+    fetcher: Any,
+    url: str,
+    host: str,
+    allowed_hosts: set[str],
+) -> Any:
+    if fetcher is fetch_html:
+        return fetch_html(url, host, allowed_hosts)
+    if fetcher is fetch_pdf:
+        return fetch_pdf(url, host, allowed_hosts)
+    return fetcher(url, host)
+
+
 def scan_source(
     source: dict[str, Any],
     taxonomy: list[dict[str, Any]],
@@ -507,6 +631,11 @@ def scan_source(
     max_index_pages = int(source.get("max_index_pages", 20))
     if max_articles < 1 or max_index_pages < 1:
         raise ValueError("Source article and index page limits must be positive.")
+    allowed_hosts = {
+        host.lower()
+        for host in source.get("allowed_hosts", [source["host"]])
+    }
+    allowed_hosts.add(source["host"].lower())
     pending_pages = [canonicalize(source["listing_url"])]
     seen_pages: set[str] = set()
     seen_articles: set[str] = set()
@@ -520,7 +649,9 @@ def scan_source(
         if page_url in seen_pages:
             continue
         page_host = urlsplit(page_url).hostname
-        listing = fetcher(page_url, page_host)
+        if page_host is None:
+            raise ValueError(f"Index page URL has no host: {page_url}")
+        listing = _fetch_for_source(fetcher, page_url, page_host, allowed_hosts)
         seen_pages.add(page_url)
         for url in discover_article_urls(source, listing, page_url):
             if url not in seen_articles:
@@ -541,12 +672,17 @@ def scan_source(
         )
     for url in article_urls:
         host = urlsplit(url).hostname
+        if host is None:
+            raise ValueError(f"Article URL has no host: {url}")
         if urlsplit(url).path.lower().endswith(".pdf"):
-            pdf_content = pdf_fetcher(url, host)
+            pdf_content = _fetch_for_source(pdf_fetcher, url, host, allowed_hosts)
             article = parse_pdf_article(source, url, pdf_content)
         else:
-            html = fetcher(url, host)
-            article = parse_article(source, url, html)
+            content = _fetch_for_source(fetcher, url, host, allowed_hosts)
+            if isinstance(content, bytes):
+                article = parse_pdf_article(source, url, content)
+            else:
+                article = parse_article(source, url, content)
         candidates = find_topic_candidates(
             f"{article.title}\n{article.summary}\n{article.text}", taxonomy
         )

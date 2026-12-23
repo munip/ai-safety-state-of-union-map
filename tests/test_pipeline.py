@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import nullcontext
 from datetime import date
 from email.message import Message
 from io import BytesIO
@@ -8,7 +9,7 @@ from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 from urllib.request import Request
 
@@ -27,8 +28,10 @@ from ai_safety_map.evidence import (
     save_statement_candidates,
 )
 from ai_safety_map.ingest import (
+    _SourceRedirectHandler,
     _open_with_retries,
     discover_article_urls,
+    fetch_html,
     find_topic_candidates,
     load_json,
     parse_article,
@@ -237,6 +240,21 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(article.url, "https://assets.example.org/abc123.pdf")
         self.assertIn("[Page 1]", candidates[0]["excerpt"])
 
+    def test_scanner_detects_pdf_content_after_an_approved_redirect(self) -> None:
+        listing = '<a href="/blog/2026/redirected-card/">System card</a>'
+
+        def fake_fetch(url: str, host: str) -> str | bytes:
+            self.assertEqual(host, "example.org")
+            if url == SOURCE["listing_url"]:
+                return listing
+            return make_pdf("Human oversight is evaluated.")
+
+        scan = scan_source(SOURCE, TAXONOMY, fetcher=fake_fetch)
+        article, candidates = scan.records[0]
+        self.assertEqual(article.url, "https://example.org/blog/2026/redirected-card/")
+        self.assertIn("[Page 1]", article.text)
+        self.assertIn("[Page 1]", candidates[0]["excerpt"])
+
     def test_scanner_follows_pagination_and_marks_truncated_indexes_incomplete(self) -> None:
         source = {
             **SOURCE,
@@ -275,6 +293,28 @@ class PipelineTests(unittest.TestCase):
         policy = "User-agent: AI-Safety-State-Map\nDisallow: /private/"
         self.assertFalse(robots_allows(policy, "https://example.org/private/report"))
         self.assertTrue(robots_allows(policy, "https://example.org/blog/report"))
+
+    def test_html_fetch_accepts_pdf_mime_at_a_non_pdf_url(self) -> None:
+        pdf_content = make_pdf("Human oversight is evaluated.")
+        response = Mock()
+        response.geturl.return_value = "https://example.org/document/system-card"
+        response.headers.get_content_type.return_value = "application/pdf"
+        response.read.return_value = pdf_content
+
+        with (
+            patch("ai_safety_map.ingest._robots_for_host") as robots_for_host,
+            patch(
+                "ai_safety_map.ingest._open_with_retries",
+                return_value=nullcontext(response),
+            ),
+        ):
+            robots_for_host.return_value.can_fetch.return_value = True
+            fetched = fetch_html(
+                "https://example.org/document/system-card",
+                "example.org",
+            )
+
+        self.assertEqual(fetched, pdf_content)
 
     def test_source_configuration_validation_is_strict_and_non_mutating(self) -> None:
         validated = validate_sources([SOURCE])
@@ -335,6 +375,66 @@ class PipelineTests(unittest.TestCase):
                     host="example.org",
                 )
         open_url.assert_called_once()
+
+    def test_source_redirects_only_follow_approved_hosts_after_robots_check(self) -> None:
+        allowed_hosts = {
+            "www.anthropic.com",
+            "anthropic.com",
+            "assets.claude.com",
+        }
+        handler = _SourceRedirectHandler(allowed_hosts)
+        request = Request("https://www.anthropic.com/system-cards")
+        with (
+            patch("ai_safety_map.ingest._wait_for_host"),
+            patch("ai_safety_map.ingest._robots_for_host") as robots_for_host,
+        ):
+            robots_for_host.return_value.can_fetch.return_value = True
+            asset_redirect = handler.redirect_request(
+                request,
+                BytesIO(),
+                302,
+                "Found",
+                Message(),
+                "https://assets.claude.com/card.pdf",
+            )
+            site_redirect = handler.redirect_request(
+                request,
+                BytesIO(),
+                302,
+                "Found",
+                Message(),
+                "https://anthropic.com/responsible-scaling-policy",
+            )
+        self.assertEqual(asset_redirect.full_url, "https://assets.claude.com/card.pdf")
+        self.assertEqual(
+            site_redirect.full_url,
+            "https://anthropic.com/responsible-scaling-policy",
+        )
+        self.assertEqual(robots_for_host.call_count, 2)
+
+        with (
+            patch("ai_safety_map.ingest._wait_for_host"),
+            patch("ai_safety_map.ingest._robots_for_host") as robots_for_host,
+        ):
+            robots_for_host.return_value.can_fetch.return_value = False
+            with self.assertRaisesRegex(RuntimeError, "Robots policy disallows"):
+                handler.redirect_request(
+                    request,
+                    BytesIO(),
+                    302,
+                    "Found",
+                    Message(),
+                    "https://assets.claude.com/card.pdf",
+                )
+            with self.assertRaisesRegex(RuntimeError, "outside its configured hosts"):
+                handler.redirect_request(
+                    request,
+                    BytesIO(),
+                    302,
+                    "Found",
+                    Message(),
+                    "https://untrusted.example/card.pdf",
+                )
 
     def test_source_health_records_failures_and_recovers(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
