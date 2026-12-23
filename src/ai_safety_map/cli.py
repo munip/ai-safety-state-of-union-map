@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 import sys
 
-from ai_safety_map.ingest import load_json, scan_sources
+from ai_safety_map.ingest import load_json, scan_source
 from ai_safety_map.report import write_report
 from ai_safety_map.review import apply_review, list_reviews
 from ai_safety_map.storage import connect, save_records
@@ -84,10 +84,24 @@ def main() -> int:
         if args.command == "scan":
             sources = load_json(args.sources)
             taxonomy_version, taxonomy = load_taxonomy(args.taxonomy)
-            records = scan_sources(sources, taxonomy)
+            article_count = 0
             with connect(args.database) as connection:
-                save_records(connection, records, taxonomy_version)
-            print(f"Processed {len(records)} article records into {args.database}.")
+                for source in sources:
+                    scan = scan_source(source, taxonomy)
+                    max_articles = int(source.get("max_articles", 12))
+                    complete_index = (
+                        bool(source.get("index_complete", False))
+                        and scan.complete_index
+                        and len(scan.records) < max_articles
+                    )
+                    save_records(
+                        connection,
+                        scan.records,
+                        taxonomy_version,
+                        index_complete=complete_index,
+                    )
+                    article_count += len(scan.records)
+            print(f"Processed {article_count} article records into {args.database}.")
             return 0
         if args.command == "report":
             with connect(args.database) as connection:

@@ -4,7 +4,7 @@ An evidence-first project for tracking how frontier AI labs describe safety work
 
 ## Current MVP
 
-The first version is a small Python command-line tool. It discovers a capped set of recent article links from four public research/blog indexes, fetches article metadata and text for transient matching, stores metadata and candidate matches in a local SQLite database, and writes a Markdown report.
+The first version is a small Python command-line tool. It discovers research, model/system-card, policy, and report links from eight public indexes, extracts HTML and PDF text for transient matching, stores metadata and candidate matches in a local SQLite database, and writes a Markdown report.
 
 The first release is intentionally conservative:
 
@@ -12,8 +12,10 @@ The first release is intentionally conservative:
 - METR and Redwood Research articles are recorded as **independent observations**; this label does not mean independently verified ground truth.
 - Topic matches are **unreviewed candidates**, not extracted or verified claims.
 - The versioned starter taxonomy is grounded in the supplied map and linked primary references. It is an evolving working classification, not an exhaustive ontology.
+- The source list includes Anthropic's alignment blog, model system cards, and Responsible Scaling Policy versions; OpenAI's safety/alignment and model system-card indexes; METR research; and Redwood Research's blog and research index.
+- PDF matches retain page numbers in their supporting excerpts. Extracted document bodies are not persisted.
 - Challenge weights and causal relationships are not inferred from article counts or keyword frequency.
-- The initial crawler covers the four configured article indexes. It does not yet parse model/system-card PDFs, Anthropic's Responsible Scaling Policy history, or every archive page.
+- Index discovery follows standard `rel="next"` links up to 20 pages per source by default. Source completion checkpoints are stored after each successful index scan; an incomplete source is safely retried from its index on the next run. A document is marked removed only for an explicitly complete index that was fetched below its configured caps.
 - Collection fetches public pages only. Review source terms and robots policies before expanding collection.
 
 ## Requirements
@@ -51,7 +53,7 @@ ai-safety-map review apply --database data/state.db --taxonomy data/taxonomy.jso
 
 Use `--decision reject`, `--decision classify` (add a missed topic), or `--decision reclassify --new-topic <id>` as appropriate. Accepted classifications require both a concise source-grounded summary and an excerpt. The original article URL remains attached to every review.
 
-The scanner is idempotent on canonical article URLs. Each index is capped at 12 links per scan; re-running it updates records still present on the configured listing pages. Preserve the SQLite database between runs to retain history. This is not yet a complete since-last-run crawler: pagination, source checkpoints, and documents that fall off an index are planned follow-up work.
+The scanner is idempotent on canonical article URLs and records content hashes, observed document versions, per-source checkpoints, and new/changed/removed status. Each index has configurable link and page caps; the broader indexes currently allow up to 100 links per scan. Preserve the SQLite database between runs to retain history. Nonstandard pagination and automatic removal detection for incomplete indexes remain future work.
 
 ## Project plan
 

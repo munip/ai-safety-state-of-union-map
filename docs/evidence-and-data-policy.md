@@ -9,7 +9,7 @@ Do not label either stream simply as "truth" or "actual." Reports must retain th
 
 ## Document metadata
 
-Record the publisher, source, document type, canonical URL, publication date, last-updated date, retrieval date, and model/system version when the source explicitly provides them. Unknown values stay null; do not infer model versions or dates from surrounding context.
+Record the publisher, source, document type, canonical URL, publication date, last-updated date, retrieval date, and model/system version when the source explicitly provides them. Unknown values stay null; do not infer model versions or dates from surrounding context. Keep hashes of observed document contents to distinguish new, changed, and unchanged versions without retaining the full body.
 
 Current document types include research blog posts, research reports, model/system cards, policies, and other source documents. Add a new type only when a source requires it and document its meaning.
 
@@ -23,7 +23,9 @@ Review summaries describe what the source says; they must not turn a source's as
 
 - Fetch public pages only; do not bypass authentication, access controls, or paywalls.
 - Respect each source's robots policy and terms. The crawler uses a one-request-per-second per-host delay.
-- Keep full page text transient for matching. Persist bibliographic metadata, a short excerpt, and reviewer-authored analytical summaries; do not store or republish full article bodies by default.
+- Keep extracted HTML/PDF text transient for matching. Persist bibliographic metadata, content hashes, version observations, short excerpts, and reviewer-authored analytical summaries; do not store or republish full article bodies by default.
+- Preserve PDF page numbers in excerpts so reviewers can locate the source passage. Validate every linked-host allowlist and obey that host's robots policy before adding cross-domain assets.
+- Store source checkpoints only after a complete source scan. Treat missing documents as removed only when the configured index is declared complete and neither the link nor page cap was reached; do not infer removal from a partial index.
 - Generated databases and reports are local outputs and must remain out of source control unless deliberately reviewed for publication.
 - Follow the publisher's terms and applicable copyright rules. Use links and brief, necessary excerpts rather than reproducing source material. This policy is operational guidance, not legal advice.
 
