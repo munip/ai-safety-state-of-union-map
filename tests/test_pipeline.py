@@ -1,12 +1,16 @@
 from __future__ import annotations
 
 from datetime import date
+from email.message import Message
+from io import BytesIO
 import json
 from pathlib import Path
 import sqlite3
 import tempfile
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
+from urllib.request import Request
 
 from ai_safety_map.cli import load_taxonomy, main
 from ai_safety_map.analysis import (
@@ -23,6 +27,7 @@ from ai_safety_map.evidence import (
     save_statement_candidates,
 )
 from ai_safety_map.ingest import (
+    _open_with_retries,
     discover_article_urls,
     find_topic_candidates,
     load_json,
@@ -32,6 +37,8 @@ from ai_safety_map.ingest import (
     canonicalize,
     scan_source,
     scan_sources,
+    SourceScan,
+    validate_sources,
 )
 from ai_safety_map.report import render_report, write_report
 from ai_safety_map.review import apply_review, list_reviews
@@ -45,6 +52,10 @@ from ai_safety_map.relationships import (
 from ai_safety_map.storage import (
     connect,
     save_records,
+    list_source_health,
+    record_source_attempt,
+    record_source_failure,
+    record_source_success,
     save_source_metadata,
     save_taxonomy,
 )
@@ -264,6 +275,147 @@ class PipelineTests(unittest.TestCase):
         policy = "User-agent: AI-Safety-State-Map\nDisallow: /private/"
         self.assertFalse(robots_allows(policy, "https://example.org/private/report"))
         self.assertTrue(robots_allows(policy, "https://example.org/blog/report"))
+
+    def test_source_configuration_validation_is_strict_and_non_mutating(self) -> None:
+        validated = validate_sources([SOURCE])
+        self.assertEqual(validated[0]["id"], SOURCE["id"])
+        self.assertNotIn("allowed_hosts", SOURCE)
+        with self.assertRaisesRegex(ValueError, "Duplicate source id"):
+            validate_sources([SOURCE, SOURCE])
+        with self.assertRaisesRegex(ValueError, "listing URL host"):
+            validate_sources([{**SOURCE, "host": "other.example.org"}])
+        with self.assertRaisesRegex(ValueError, "regular expression"):
+            validate_sources([{**SOURCE, "path_pattern": "["}])
+        with self.assertRaisesRegex(ValueError, "max_articles"):
+            validate_sources([{**SOURCE, "max_articles": True}])
+
+    def test_http_fetch_retries_transient_errors_but_not_not_found(self) -> None:
+        retry_headers = Message()
+        retry_headers["Retry-After"] = "0"
+        temporary_error = HTTPError(
+            "https://example.org/",
+            503,
+            "Unavailable",
+            retry_headers,
+            BytesIO(),
+        )
+        response = object()
+        with (
+            patch("ai_safety_map.ingest._wait_for_host"),
+            patch("ai_safety_map.ingest.time.sleep") as sleep,
+            patch(
+                "ai_safety_map.ingest.urlopen",
+                side_effect=[temporary_error, response],
+            ) as open_url,
+        ):
+            result = _open_with_retries(
+                Request("https://example.org/"),
+                timeout=20,
+                host="example.org",
+            )
+        self.assertIs(result, response)
+        self.assertEqual(open_url.call_count, 2)
+        sleep.assert_called_once_with(0)
+
+        missing_error = HTTPError(
+            "https://example.org/missing",
+            404,
+            "Not Found",
+            Message(),
+            BytesIO(),
+        )
+        with (
+            patch("ai_safety_map.ingest._wait_for_host"),
+            patch("ai_safety_map.ingest.urlopen", side_effect=missing_error) as open_url,
+        ):
+            with self.assertRaises(HTTPError):
+                _open_with_retries(
+                    Request("https://example.org/missing"),
+                    timeout=20,
+                    host="example.org",
+                )
+        open_url.assert_called_once()
+
+    def test_source_health_records_failures_and_recovers(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with connect(Path(temp_dir) / "state.db") as connection:
+                save_source_metadata(connection, SOURCE)
+                record_source_attempt(connection, SOURCE["id"])
+                record_source_failure(connection, SOURCE["id"], "temporary timeout")
+                failed = list_source_health(connection)[0]
+                failure_report = render_report(connection)
+                record_source_attempt(connection, SOURCE["id"])
+                record_source_success(connection, SOURCE["id"])
+                recovered = list_source_health(connection)[0]
+                failure_run = connection.execute(
+                    "SELECT status, error FROM scan_runs WHERE source_id = ?",
+                    (SOURCE["id"],),
+                ).fetchone()
+            self.assertEqual(failed[2], "failed")
+            self.assertEqual(failed[5], 1)
+            self.assertEqual(failed[6], "temporary timeout")
+            self.assertIn("FAILED - temporary timeout", failure_report)
+            self.assertEqual(recovered[2], "healthy")
+            self.assertEqual(recovered[5], 0)
+            self.assertIsNone(recovered[6])
+            self.assertEqual(failure_run, ("failed", "temporary timeout"))
+
+    def test_scan_records_source_failure_and_continues_to_later_sources(self) -> None:
+        second_source = {**SOURCE, "id": "second-example", "name": "Second Example"}
+        article = parse_article(
+            second_source,
+            "https://example.org/blog/2026/second/",
+            "<h1>Second source</h1><p>Human oversight is measured.</p>",
+        )
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            sources_path = root / "sources.json"
+            taxonomy_path = root / "taxonomy.json"
+            database = root / "state.db"
+            sources_path.write_text(
+                json.dumps([SOURCE, second_source]),
+                encoding="utf-8",
+            )
+            taxonomy_path.write_text(
+                json.dumps({"version": "1.0.0", "topics": TAXONOMY}),
+                encoding="utf-8",
+            )
+            with (
+                patch(
+                    "sys.argv",
+                    [
+                        "ai-safety-map",
+                        "scan",
+                        "--database",
+                        str(database),
+                        "--sources",
+                        str(sources_path),
+                        "--taxonomy",
+                        str(taxonomy_path),
+                    ],
+                ),
+                patch(
+                    "ai_safety_map.cli.scan_source",
+                    side_effect=[
+                        RuntimeError("first source unavailable"),
+                        SourceScan([(article, [])], complete_index=True),
+                    ],
+                ),
+            ):
+                self.assertEqual(main(), 1)
+            with connect(database) as connection:
+                health = {row[0]: row[2] for row in list_source_health(connection)}
+                checkpoints = {
+                    row[0]
+                    for row in connection.execute(
+                        "SELECT source_id FROM source_checkpoints"
+                    )
+                }
+            self.assertEqual(
+                health,
+                {"example": "failed", "second-example": "healthy"},
+            )
+            self.assertEqual(checkpoints, {"second-example"})
 
     def test_canonicalize_rejects_credentials_and_nonstandard_ports(self) -> None:
         for url in (
