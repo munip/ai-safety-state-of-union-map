@@ -2,6 +2,17 @@
 
 An evidence-first project for tracking how frontier AI labs describe safety work and how independent evaluators report safety-relevant observations. The long-term goal is to map topics, relationships, and changes over time without treating a publisher's claims as ground truth.
 
+## Latest report: December 23, 2026
+
+This snapshot indexes **225 current publications** across eight configured sources: 91 frontier-lab publications and 134 independent observations. All eight sources report healthy after successful scans, including the retried METR article and Anthropic system-card and Responsible Scaling Policy indexes. The Redwood Research Blog reached its configured 100-link scan cap, so its coverage is partial.
+
+Automated matching produced **233 topic candidates** and **3,959 evidence-statement candidates**; these are unreviewed and are not verified findings. Publication counts measure source activity, not safety risk or severity.
+
+- [Read the full report](docs/reports/2026-12-23.md)
+- [Open the report chart](docs/reports/2026-12-23.svg)
+
+![Publication attention by month and evidence stream](docs/reports/2026-12-23.svg)
+
 ## Current MVP
 
 The first version is a small Python command-line tool. It discovers research, model/system-card, policy, and report links from eight public indexes, extracts HTML and PDF text for transient matching, stores metadata and candidate matches in a local SQLite database, and writes a Markdown report.

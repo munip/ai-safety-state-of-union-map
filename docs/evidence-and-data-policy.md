@@ -30,7 +30,8 @@ Publication counts and reviewer-assessed urgency are separate measures. The repo
 - Fetch public pages only; do not bypass authentication, access controls, or paywalls.
 - Respect each source's robots policy and terms. The crawler uses a one-request-per-second per-host delay and bounded retries only for transient network failures, HTTP 429 responses, and server errors. A failed source scan is recorded and does not advance that source's checkpoint.
 - Keep extracted HTML/PDF text transient for matching. Persist bibliographic metadata, content hashes, version observations, short excerpts, and reviewer-authored analytical summaries; do not store or republish full article bodies by default.
-- Preserve PDF page numbers in excerpts so reviewers can locate the source passage. Validate every linked-host allowlist and obey that host's robots policy before adding cross-domain assets.
+- Generated reports cite indexed article titles and links rather than reproducing publisher-written metadata descriptions; quoted evidence appears only as short reviewed excerpts.
+- Preserve PDF page numbers in excerpts so reviewers can locate the source passage. Follow redirects only to configured hosts and check each destination's robots policy. Enforce bounded response sizes for HTML and PDF documents, including PDFs served at URLs without a `.pdf` suffix.
 - Store source checkpoints only after a complete source scan. Treat missing documents as removed only when the configured index is declared complete and neither the link nor page cap was reached; do not infer removal from a partial index.
 - Generated databases and reports are local outputs and must remain out of source control unless deliberately reviewed for publication.
 - Follow the publisher's terms and applicable copyright rules. Use links and brief, necessary excerpts rather than reproducing source material. This policy is operational guidance, not legal advice.

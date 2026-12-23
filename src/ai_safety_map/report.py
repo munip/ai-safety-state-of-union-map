@@ -27,7 +27,7 @@ def render_report(
     articles = connection.execute(
         """
         SELECT url, canonical_url, publisher, document_type, evidence_stream, title,
-               model_version, published_at, updated_at, summary, is_current, last_change
+               model_version, published_at, updated_at, is_current, last_change
         FROM articles AS a
         WHERE """ + article_where + """
         ORDER BY COALESCE(published_at, retrieved_at) DESC, title
@@ -204,7 +204,7 @@ def render_report(
     if last_run:
         lines.extend(
             [
-                f"Last collection-wide scan: {last_run[0]} "
+                f"Last successful source scan: {last_run[0]} "
                 f"({last_run[1]} article records processed)",
                 "",
             ]
@@ -410,7 +410,7 @@ def render_report(
     }
     for (
         url, canonical, publisher, document_type, stream, title, model_version,
-        published, updated, summary, is_current, last_change
+        published, updated, is_current, last_change
     ) in articles:
         published_date = (published or "date unknown")[:10]
         lines.extend(
@@ -427,8 +427,6 @@ def render_report(
             lines.append(f"- Updated: {updated[:10]}")
         if model_version:
             lines.append(f"- Model/system version: {model_version}")
-        if summary:
-            lines.append(f"- Summary: {summary}")
         lines.append("")
     return "\n".join(lines).rstrip() + "\n"
 
