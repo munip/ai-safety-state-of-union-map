@@ -1,0 +1,98 @@
+# Build Plan
+
+## Product goal
+
+Maintain a dated, source-linked map of AI safety topics, relationships, and reported changes. The system should help researchers notice shifts in attention, new concerns, and changes in evidence while making provenance and uncertainty visible.
+
+## Core principles
+
+1. **Traceability:** Every stored statement or topic candidate links to a source URL and publication date where available.
+2. **Claim/observation separation:** Frontier-lab claims and independent research observations remain distinct in storage, charts, and reports. Neither label implies truth.
+3. **Human review before assertion:** Automated topic matches are suggestions. Do not present an inferred classification, severity, trend, or causal edge as a verified finding without review.
+4. **No popularity-as-risk proxy:** Article volume and keyword counts may describe publication activity, but cannot stand in for challenge size or urgency.
+5. **Incremental, extensible sources:** Source configuration and taxonomy should allow new labs and categories without changing the storage model.
+6. **Respectful collection:** Prefer public indexes and feeds, rate-limit requests, identify the client, honor source terms and robots policies, and retain links/short analytical excerpts rather than republishing whole articles.
+
+## MVP delivered in this repository
+
+- Four configured indexes: Anthropic Alignment, OpenAI Safety & Alignment, METR, and Redwood Research.
+- Python CLI for scanning those indexes and producing an offline Markdown report.
+- SQLite persistence for article metadata, candidate taxonomy matches, and run timestamps.
+- Starter taxonomy based on the supplied broad-area map, with alignment and control topics.
+- Tests using local HTML fixtures; no network access is required for tests.
+- No model/system-card PDF extraction, LLM claim extraction, graph database, dashboard, daily scheduler, or severity scoring yet.
+
+## Phased implementation plan
+
+### Phase 1 — Evidence and taxonomy foundations
+
+- Refine a versioned taxonomy from the supplied map and literature review. Start with interpretability, evaluations, agent safety/control, alignment theory, robustness, governance, security/cyber, and biosecurity where technically relevant.
+- Define labels for the two evidence streams and record publisher, document type, model/system version, publication date, retrieval date, and canonical URL.
+- Add a review workflow for accepting, rejecting, or editing candidate topic tags and for capturing concise, source-grounded summaries.
+- Establish citation, copyright, retention, and source-collection rules.
+
+### Phase 2 — Source coverage and document extraction
+
+- Add source-specific discovery for Anthropic and OpenAI system/model cards published since 2023, Anthropic RSP versions and Alignment blog posts, OpenAI safety/alignment articles, METR reports/blogs, and Redwood Research work.
+- Handle HTML, linked PDFs, publication-date variations, pagination, canonical URLs, edits, and duplicate versions.
+- Track crawl checkpoints per source; resume safely and distinguish new, changed, and removed documents.
+- Keep extraction deterministic and auditable; store extracted text only where permitted and preserve document/page references.
+
+### Phase 3 — Claim and observation extraction
+
+- Extract atomic, attributable statements with source spans, dates, subject/model/version, method, result, limitations, and evidence stream.
+- Initially present machine-generated extraction for human review; store reviewer decision and taxonomy version.
+- Separate a publisher's assertion, an observed measurement, an external critique, and a policy commitment. Do not merge conflicting sources into one unqualified fact.
+- Add focused evaluation sets and measure extraction precision/recall before allowing automatic publication.
+
+### Phase 4 — Temporal data and relationships
+
+- Keep the initial relational store (SQLite for local MVP; PostgreSQL for a shared service) as the system of record.
+- Add normalized tables for sources, documents/versions, evidence statements, taxonomy nodes, reviewed tags, relationships, and review history.
+- Represent each relationship with direction/type, date, source span, explanation, confidence, and reviewer status. Keep causal edges separate from association or co-occurrence.
+- Add model/release lineage and compare successive versions only when evidence supports the comparison.
+- Introduce a graph database only if measured query needs justify duplicating graph data; generate graph views from the relational source of truth.
+
+### Phase 5 — Analysis and reporting
+
+- Build filters and plots by topic, evidence stream, source, model/version, and time.
+- Show publication attention separately from assessed challenge severity and confidence.
+- Allow expert-reviewed, explicitly defined urgency/weight assessments with rationale, source links, and uncertainty; do not infer weight from mention counts.
+- Generate a dated report per run containing new/changed documents, reviewed findings, unresolved candidates, trend caveats, and direct citations.
+
+### Phase 6 — Operations and expansion
+
+- Add scheduled daily discovery after reliable per-source checkpoints, retries, rate limits, monitoring, and review notifications are in place.
+- Add new labs and AI-safety organizations through source configuration and validation, not source-specific assumptions in core code.
+- Deploy a multi-user API/UI only after access control, database migration, backup, and data-retention needs are specified.
+- Maintain source health checks, taxonomy changelog, extraction quality metrics, and reproducible report snapshots.
+
+## Data model (target)
+
+| Entity | Important fields |
+|---|---|
+| Source | id, organization, evidence stream, source type, index URL, collection policy |
+| Document | canonical URL, source, title, publication/updated/retrieved dates, document type, model/version, content hash |
+| Evidence statement | document, exact source span/page, concise summary, statement type, extraction/review status |
+| Topic | stable id, parent, definition, aliases, taxonomy version |
+| Topic assessment | evidence statement, topic, reviewer, confidence, rationale |
+| Relationship | source/target topics, relation type, direction, time/model scope, evidence span, confidence, review status |
+| Run | source, start/end time, checkpoint, counts, errors, software/taxonomy versions |
+
+Weights should be assessments attached to a topic and time window, with a stated rubric and reviewer—not an intrinsic property of a mention. A null/unassessed value is preferable to a fabricated score.
+
+## Risks and mitigations
+
+- **Source changes or incomplete indexes:** use per-source adapters, checkpoints, and crawl-health reporting; do not silently treat an empty scan as no new research.
+- **False topic matches:** label keyword matches as candidates, include context, and require review for published findings.
+- **False trend or causal claims:** distinguish article volume, evidence, assessment, and causal relationships; show data gaps and uncertainty.
+- **Version confusion:** track publication and update dates, document versions, model releases, and canonical links separately.
+- **Content rights and availability:** store metadata and minimal analytical excerpts; link to and respect the original publisher's policies.
+- **Credential leakage:** public repo excludes local environment files and databases; public ingestion does not require credentials.
+
+## Definition of MVP success
+
+- A clean install can scan configured indexes, persist idempotent article records, and generate a cited report.
+- Offline tests cover URL filtering, parsing, duplicate handling, taxonomy candidates, and report generation.
+- Every displayed topic is marked as a candidate or reviewed assessment, and every record has a source link.
+- A partial/failed source scan is surfaced as an error rather than reported as a successful empty result.

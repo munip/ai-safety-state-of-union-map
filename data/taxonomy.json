@@ -1,0 +1,68 @@
+[
+  {
+    "id": "interpretability",
+    "category": "Interpretability",
+    "pillar": "alignment",
+    "keywords": ["mechanistic interpretability", "sae", "sparse autoencoder", "circuits", "probing", "representation engineering"]
+  },
+  {
+    "id": "evaluations",
+    "category": "Evals & benchmarks",
+    "pillar": "both",
+    "keywords": ["safety evaluation", "dangerous capability", "benchmark", "capability elicitation", "human uplift", "eval awareness"]
+  },
+  {
+    "id": "oversight",
+    "category": "Oversight and monitoring",
+    "pillar": "control",
+    "keywords": ["scalable oversight", "monitorability", "monitoring", "oversight", "auditing", "human oversight"]
+  },
+  {
+    "id": "agent-control",
+    "category": "Agent safety and control",
+    "pillar": "control",
+    "keywords": ["agent control", "sandboxing", "permissions", "tool use", "long-horizon", "multi-agent", "incident analysis"]
+  },
+  {
+    "id": "deception-and-scheming",
+    "category": "Deception and scheming",
+    "pillar": "alignment",
+    "keywords": ["deception", "scheming", "covert", "situational awareness", "evaluation awareness", "sleeper agent"]
+  },
+  {
+    "id": "collusion",
+    "category": "Collusion and multi-agent misalignment",
+    "pillar": "alignment",
+    "keywords": ["collusion", "swarm misalignment", "multi-agent misalignment", "covert coordination"]
+  },
+  {
+    "id": "reward-and-objectives",
+    "category": "Reward specification and goal generalization",
+    "pillar": "alignment",
+    "keywords": ["reward hacking", "reward specification", "goal misgeneralization", "reward misspecification", "reinforcement learning"]
+  },
+  {
+    "id": "robustness",
+    "category": "Robustness and adversarial",
+    "pillar": "both",
+    "keywords": ["jailbreak", "prompt injection", "adversarial training", "distribution shift", "guardrail", "unlearning"]
+  },
+  {
+    "id": "governance",
+    "category": "Governance and policy",
+    "pillar": "both",
+    "keywords": ["compute governance", "standards and audits", "international coordination", "liability", "release policy", "incident reporting"]
+  },
+  {
+    "id": "security",
+    "category": "Security and cyber",
+    "pillar": "control",
+    "keywords": ["model weight security", "infrastructure hardening", "insider threat", "supply chain", "cyber evaluation"]
+  },
+  {
+    "id": "biosecurity",
+    "category": "Biosecurity",
+    "pillar": "both",
+    "keywords": ["bio uplift", "synthesis screening", "pathogen surveillance", "biosafety", "biosecurity"]
+  }
+]

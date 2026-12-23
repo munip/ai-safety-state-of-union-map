@@ -1,0 +1,42 @@
+[
+  {
+    "id": "anthropic-alignment",
+    "name": "Anthropic Alignment",
+    "organization": "Anthropic",
+    "evidence_stream": "frontier_claim",
+    "listing_url": "https://alignment.anthropic.com/",
+    "host": "alignment.anthropic.com",
+    "path_pattern": "^/\\d{4}/[^/]+/?$",
+    "max_articles": 12
+  },
+  {
+    "id": "openai-safety-alignment",
+    "name": "OpenAI Safety & Alignment",
+    "organization": "OpenAI",
+    "evidence_stream": "frontier_claim",
+    "listing_url": "https://openai.com/safety-alignment/",
+    "host": "openai.com",
+    "path_pattern": "^/safety-alignment/[^/]+/?$",
+    "max_articles": 12
+  },
+  {
+    "id": "metr-blog",
+    "name": "METR Blog",
+    "organization": "METR",
+    "evidence_stream": "independent_observation",
+    "listing_url": "https://metr.org/blog/",
+    "host": "metr.org",
+    "path_pattern": "^/blog/\\d{4}-\\d{2}-\\d{2}-[^/]+/?$",
+    "max_articles": 12
+  },
+  {
+    "id": "redwood-blog",
+    "name": "Redwood Research Blog",
+    "organization": "Redwood Research",
+    "evidence_stream": "independent_observation",
+    "listing_url": "https://www.redwoodresearch.org/blog",
+    "host": "www.redwoodresearch.org",
+    "path_pattern": "^/blog/[^/]+/?$",
+    "max_articles": 12
+  }
+]

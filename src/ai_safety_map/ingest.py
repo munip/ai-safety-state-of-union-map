@@ -1,0 +1,265 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from html.parser import HTMLParser
+import json
+from pathlib import Path
+import re
+import time
+from typing import Any
+from urllib.error import HTTPError, URLError
+from urllib.parse import urldefrag, urljoin, urlsplit, urlunsplit
+from urllib.request import Request, urlopen
+from datetime import datetime, timezone
+from urllib.robotparser import RobotFileParser
+
+
+MAX_PAGE_BYTES = 3_000_000
+USER_AGENT = "AI-Safety-State-Map/0.1 (+https://github.com/munip/ai-safety-state-of-the-union-map)"
+_ROBOTS_CACHE: dict[str, RobotFileParser] = {}
+_LAST_REQUEST_AT: dict[str, float] = {}
+
+
+@dataclass(frozen=True)
+class Article:
+    source_id: str
+    source_name: str
+    organization: str
+    evidence_stream: str
+    url: str
+    title: str
+    published_at: str | None
+    summary: str
+    text: str
+    retrieved_at: str
+
+
+class PageParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.links: list[tuple[str, str]] = []
+        self.title_parts: list[str] = []
+        self.h1_parts: list[str] = []
+        self.paragraphs: list[str] = []
+        self.meta: dict[str, str] = {}
+        self._active: str | None = None
+        self._parts: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attributes = {key.lower(): value for key, value in attrs if value is not None}
+        if tag == "a" and attributes.get("href"):
+            self.links.append((attributes["href"], ""))
+            self._active = "link"
+            self._parts = []
+        elif tag in {"title", "h1", "p"}:
+            self._active = tag
+            self._parts = []
+        elif tag == "meta":
+            key = (attributes.get("property") or attributes.get("name") or "").lower()
+            value = attributes.get("content")
+            if key and value:
+                self.meta[key] = value.strip()
+        elif tag == "time" and attributes.get("datetime"):
+            self.meta.setdefault("time:datetime", attributes["datetime"])
+
+    def handle_data(self, data: str) -> None:
+        if self._active:
+            self._parts.append(data.strip())
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "a" and self._active == "link":
+            href, _ = self.links[-1]
+            self.links[-1] = (href, " ".join(self._parts).strip())
+            self._active = None
+        elif tag == self._active and tag in {"title", "h1", "p"}:
+            value = " ".join(part for part in self._parts if part).strip()
+            if value:
+                if tag == "title":
+                    self.title_parts.append(value)
+                elif tag == "h1":
+                    self.h1_parts.append(value)
+                else:
+                    self.paragraphs.append(value)
+            self._active = None
+
+
+def load_json(path: Path) -> Any:
+    with path.open(encoding="utf-8") as file:
+        return json.load(file)
+
+
+def canonicalize(url: str) -> str:
+    url, _fragment = urldefrag(url)
+    parts = urlsplit(url)
+    if parts.scheme != "https" or not parts.hostname:
+        raise ValueError(f"Only absolute HTTPS URLs are accepted: {url}")
+    if parts.username or parts.password or parts.port not in (None, 443):
+        raise ValueError(f"Credentials and non-standard ports are not accepted: {url}")
+    path = re.sub(r"/{2,}", "/", parts.path or "/")
+    return urlunsplit((parts.scheme, parts.hostname.lower(), path, parts.query, ""))
+
+
+def robots_allows(robots_text: str, url: str) -> bool:
+    parser = RobotFileParser()
+    parser.parse(robots_text.splitlines())
+    return parser.can_fetch(USER_AGENT, url)
+
+
+def _wait_for_host(host: str) -> None:
+    elapsed = time.monotonic() - _LAST_REQUEST_AT.get(host, 0)
+    if elapsed < 1:
+        time.sleep(1 - elapsed)
+    _LAST_REQUEST_AT[host] = time.monotonic()
+
+
+def _robots_for_host(host: str) -> RobotFileParser:
+    if host in _ROBOTS_CACHE:
+        return _ROBOTS_CACHE[host]
+    robots_url = f"https://{host}/robots.txt"
+    request = Request(robots_url, headers={"User-Agent": USER_AGENT})
+    parser = RobotFileParser()
+    try:
+        _wait_for_host(host)
+        with urlopen(request, timeout=20) as response:
+            if urlsplit(response.geturl()).hostname != host:
+                raise RuntimeError(f"Robots file redirected outside its configured host: {robots_url}")
+            content = response.read(500_001)
+            if len(content) > 500_000:
+                raise RuntimeError(f"Robots file exceeds the 500000-byte limit: {robots_url}")
+            charset = response.headers.get_content_charset() or "utf-8"
+            parser.parse(content.decode(charset, errors="replace").splitlines())
+    except HTTPError as error:
+        if error.code != 404:
+            raise RuntimeError(f"Could not read robots policy at {robots_url}: {error}") from error
+        parser.parse([])
+    except (URLError, TimeoutError) as error:
+        raise RuntimeError(f"Could not read robots policy at {robots_url}: {error}") from error
+    _ROBOTS_CACHE[host] = parser
+    return parser
+
+
+def fetch_html(url: str, expected_host: str) -> str:
+    target = canonicalize(url)
+    if urlsplit(target).hostname != expected_host:
+        raise ValueError(f"URL host does not match configured source host: {target}")
+    if not _robots_for_host(expected_host).can_fetch(USER_AGENT, target):
+        raise RuntimeError(f"Robots policy disallows fetching {target}")
+    request = Request(target, headers={"User-Agent": USER_AGENT, "Accept": "text/html"})
+    try:
+        _wait_for_host(expected_host)
+        with urlopen(request, timeout=20) as response:
+            final_url = canonicalize(response.geturl())
+            if urlsplit(final_url).hostname != expected_host:
+                raise ValueError(f"Source redirected outside its configured host: {final_url}")
+            content_type = response.headers.get_content_type()
+            if content_type not in {"text/html", "application/xhtml+xml"}:
+                raise ValueError(f"Expected HTML from {target}, received {content_type}")
+            content = response.read(MAX_PAGE_BYTES + 1)
+            if len(content) > MAX_PAGE_BYTES:
+                raise ValueError(f"Page exceeds the {MAX_PAGE_BYTES}-byte limit: {target}")
+            charset = response.headers.get_content_charset() or "utf-8"
+            return content.decode(charset, errors="replace")
+    except (HTTPError, URLError, TimeoutError) as error:
+        raise RuntimeError(f"Could not fetch {target}: {error}") from error
+
+
+def discover_article_urls(source: dict[str, str], listing_html: str) -> list[str]:
+    parser = PageParser()
+    parser.feed(listing_html)
+    listing_url = canonicalize(source["listing_url"])
+    pattern = re.compile(source["path_pattern"])
+    urls: list[str] = []
+    seen: set[str] = set()
+    for href, _label in parser.links:
+        parts = urlsplit(urljoin(listing_url, href))
+        if parts.scheme != "https" or parts.hostname != source["host"]:
+            continue
+        if not pattern.fullmatch(parts.path):
+            continue
+        absolute = canonicalize(urlunsplit((parts.scheme, parts.netloc, parts.path, parts.query, "")))
+        if absolute not in seen:
+            seen.add(absolute)
+            urls.append(absolute)
+    return urls
+
+
+def parse_article(source: dict[str, str], url: str, html: str) -> Article:
+    parser = PageParser()
+    parser.feed(html)
+    title = parser.h1_parts[0] if parser.h1_parts else (parser.title_parts[0] if parser.title_parts else "")
+    summary = parser.meta.get("description") or parser.meta.get("og:description") or ""
+    published = (
+        parser.meta.get("article:published_time")
+        or parser.meta.get("datepublished")
+        or parser.meta.get("time:datetime")
+    )
+    if published:
+        try:
+            published = datetime.fromisoformat(published.replace("Z", "+00:00")).isoformat()
+        except ValueError:
+            published = None
+    text = "\n".join(parser.paragraphs)
+    if not summary and parser.paragraphs:
+        summary = parser.paragraphs[0][:500]
+    return Article(
+        source_id=source["id"],
+        source_name=source["name"],
+        organization=source["organization"],
+        evidence_stream=source["evidence_stream"],
+        url=canonicalize(url),
+        title=title or url,
+        published_at=published,
+        summary=summary[:1000],
+        text=text[:100_000],
+        retrieved_at=datetime.now(timezone.utc).isoformat(),
+    )
+
+
+def find_topic_candidates(text: str, taxonomy: list[dict[str, Any]]) -> list[dict[str, str | int]]:
+    lowered = text.casefold()
+    candidates: list[dict[str, str | int]] = []
+    for topic in taxonomy:
+        matches = [
+            keyword
+            for keyword in topic["keywords"]
+            if re.search(r"(?<!\w)" + re.escape(keyword.casefold()) + r"(?!\w)", lowered)
+        ]
+        if matches:
+            first_match = re.search(
+                r"(?<!\w)" + re.escape(matches[0].casefold()) + r"(?!\w)", lowered
+            )
+            start = max(0, first_match.start() - 100) if first_match else 0
+            end = min(len(text), (first_match.end() + 180) if first_match else 280)
+            candidates.append(
+                {
+                    "topic_id": topic["id"],
+                    "category": topic["category"],
+                    "pillar": topic["pillar"],
+                    "match_count": len(matches),
+                    "excerpt": text[start:end].strip(),
+                }
+            )
+    return candidates
+
+
+def scan_sources(
+    sources: list[dict[str, Any]],
+    taxonomy: list[dict[str, Any]],
+    fetcher=fetch_html,
+) -> list[tuple[Article, list[dict[str, str | int]]]]:
+    records: list[tuple[Article, list[dict[str, str | int]]]] = []
+    for source in sources:
+        listing = fetcher(source["listing_url"], source["host"])
+        article_urls = discover_article_urls(source, listing)[: int(source.get("max_articles", 12))]
+        if not article_urls:
+            raise RuntimeError(
+                f"No matching article links found for {source['name']}; check the index and path pattern."
+            )
+        for url in article_urls:
+            html = fetcher(url, source["host"])
+            article = parse_article(source, url, html)
+            candidates = find_topic_candidates(
+                f"{article.title}\n{article.summary}\n{article.text}", taxonomy
+            )
+            records.append((article, candidates))
+    return records
