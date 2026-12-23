@@ -1,0 +1,16 @@
+.env
+.env.*
+!.env.example
+.vscode/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+data/state.db
+data/state.db-shm
+data/state.db-wal
+reports/
+dist/
+build/
+*.egg-info/
