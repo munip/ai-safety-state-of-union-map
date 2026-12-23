@@ -19,6 +19,7 @@ from ai_safety_map.analysis import (
     create_urgency_assessment,
     list_urgency_assessments,
     publication_analysis,
+    temporal_topic_analysis,
 )
 from ai_safety_map.evidence import (
     apply_evidence_review,
@@ -43,7 +44,12 @@ from ai_safety_map.ingest import (
     SourceScan,
     validate_sources,
 )
-from ai_safety_map.report import render_report, write_report
+from ai_safety_map.report import (
+    render_report,
+    render_topic_network_svg,
+    render_topic_timeline_svg,
+    write_report,
+)
 from ai_safety_map.review import apply_review, list_reviews
 from ai_safety_map.relationships import (
     create_model_lineage,
@@ -795,18 +801,25 @@ class PipelineTests(unittest.TestCase):
         first = parse_article(
             SOURCE,
             "https://example.org/blog/2026/first/",
-            "<h1>First</h1><p>In our evaluation, the model completed 4 of 10 tasks.</p>",
+            "<h1>First</h1><p>In our evaluation, the model completed 4 of 10 tasks under human oversight.</p>",
         )
         second = parse_article(
             SOURCE,
             "https://example.org/blog/2026/second/",
-            "<h1>Second</h1><p>In our evaluation, the model completed 5 of 10 tasks.</p>",
+            "<h1>Second</h1><p>In our evaluation, the model completed 5 of 10 tasks using mechanistic interpretability analysis.</p>",
         )
         first_candidates = extract_statements(first, "1.0.0")
         second_candidates = extract_statements(second, "1.0.0")
         with tempfile.TemporaryDirectory() as temp_dir:
             with connect(Path(temp_dir) / "state.db") as connection:
-                save_records(connection, [(first, []), (second, [])], "1.0.0")
+                save_records(
+                    connection,
+                    [
+                        (first, find_topic_candidates(first.text, TAXONOMY)),
+                        (second, find_topic_candidates(second.text, TAXONOMY)),
+                    ],
+                    "1.0.0",
+                )
                 save_statement_candidates(connection, first, first_candidates)
                 save_statement_candidates(connection, second, second_candidates)
                 statement_ids = [
@@ -823,6 +836,30 @@ class PipelineTests(unittest.TestCase):
                         reviewer="reviewer-2",
                         summary="The source reports a measured result.",
                     )
+                apply_review(
+                    connection,
+                    article_url=first.url,
+                    topic_id="oversight",
+                    decision="accept",
+                    reviewer="reviewer-2",
+                    summary="The report evaluates human oversight.",
+                    excerpt=None,
+                    taxonomy=TAXONOMY,
+                    taxonomy_version="1.0.0",
+                    evidence_statement_id=statement_ids[0],
+                )
+                apply_review(
+                    connection,
+                    article_url=second.url,
+                    topic_id="interpretability",
+                    decision="accept",
+                    reviewer="reviewer-2",
+                    summary="The report analyzes mechanistic interpretability.",
+                    excerpt=None,
+                    taxonomy=TAXONOMY,
+                    taxonomy_version="1.0.0",
+                    evidence_statement_id=statement_ids[1],
+                )
                 relationship_id = create_relationship(
                     connection,
                     source_statement_id=statement_ids[0],
@@ -840,6 +877,18 @@ class PipelineTests(unittest.TestCase):
                     summary="The sources use comparable task counts.",
                     confidence=0.9,
                 )
+                temporal_map = temporal_topic_analysis(connection)
+                self.assertEqual(len(temporal_map["accepted_links"]), 1)
+                self.assertEqual(
+                    temporal_map["accepted_links"][0][1:4],
+                    ("oversight", "interpretability", "compares"),
+                )
+                relationship_map = render_topic_network_svg(
+                    temporal_map,
+                    temporal_map["accepted_links"][0][0],
+                )
+                self.assertIn("Accepted compares relationship", relationship_map)
+                self.assertIn('marker-end="url(#arrow)"', relationship_map)
                 first_release = create_model_release(
                     connection,
                     organization="Example",
@@ -1035,9 +1084,20 @@ class PipelineTests(unittest.TestCase):
             self.assertIn("First report", report)
             self.assertNotIn("Second report", report)
             self.assertIn("not a measure of risk", report)
+            self.assertLess(
+                report.index("## Safety-topic map over time"),
+                report.index("## Publication attention"),
+            )
             self.assertTrue(output.with_suffix(".svg").exists())
             self.assertIn("<svg", output.with_suffix(".svg").read_text(encoding="utf-8"))
             self.assertIn("filtered.svg", output.read_text(encoding="utf-8"))
+            timeline = output.with_name("filtered-topics.svg")
+            yearly_map = output.with_name("filtered-map-2026.svg")
+            self.assertTrue(timeline.exists())
+            self.assertTrue(yearly_map.exists())
+            self.assertIn("AI safety problem map", yearly_map.read_text(encoding="utf-8"))
+            self.assertIn("Annual publication attention by safety topic", timeline.read_text(encoding="utf-8"))
+            self.assertIn("Safety-topic map over time", output.read_text(encoding="utf-8"))
             with patch(
                 "sys.argv",
                 [
@@ -1055,6 +1115,74 @@ class PipelineTests(unittest.TestCase):
             dated_output = output.with_name(f"{date.today().isoformat()}.md")
             self.assertTrue(dated_output.exists())
             self.assertTrue(dated_output.with_suffix(".svg").exists())
+
+    def test_temporal_topic_analysis_keeps_all_topics_and_separates_streams(self) -> None:
+        independent_source = {**SOURCE, "id": "independent", "evidence_stream": "independent_observation"}
+        first = parse_article(
+            SOURCE,
+            "https://example.org/blog/2024/first/",
+            '<html><head><meta property="article:published_time" content="2024-06-01"></head>'
+            "<body><h1>First</h1><p>Human oversight and mechanistic interpretability.</p></body></html>",
+        )
+        second = parse_article(
+            independent_source,
+            "https://example.org/blog/2025/second/",
+            '<html><head><meta property="article:published_time" content="2025-06-01"></head>'
+            "<body><h1>Second</h1><p>Human oversight and mechanistic interpretability.</p></body></html>",
+        )
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with connect(Path(temp_dir) / "state.db") as connection:
+                save_taxonomy(connection, "1.0.0", TAXONOMY)
+                save_records(
+                    connection,
+                    [
+                        (first, find_topic_candidates(first.text, TAXONOMY)),
+                        (second, find_topic_candidates(second.text, TAXONOMY)),
+                    ],
+                    "1.0.0",
+                )
+                analysis = temporal_topic_analysis(connection)
+                timeline = render_topic_timeline_svg(analysis)
+                old_map = render_topic_network_svg(analysis, "2024")
+                new_map = render_topic_network_svg(analysis, "2025")
+                report = render_report(
+                    connection,
+                    temporal_analysis=analysis,
+                )
+            self.assertEqual(analysis["years"], ["2024", "2025"])
+            self.assertEqual(len(analysis["topics"]), len(TAXONOMY))
+            self.assertIn(("2024", "oversight", "frontier_claim", 1), analysis["activity"])
+            self.assertIn(("2025", "oversight", "independent_observation", 1), analysis["activity"])
+            edge = next(row for row in analysis["co_mentions"] if row[0] == "2024")
+            self.assertEqual(edge[:4], ("2024", "interpretability", "oversight", 1))
+            self.assertEqual(
+                json.loads(edge[4]),
+                ["https://example.org/blog/2024/first/"],
+            )
+            self.assertIn("dashed", old_map)
+            self.assertIn("cross-pillar links in 2+ publications", old_map)
+            self.assertIn("interpretability", timeline)
+            self.assertIn("2024", old_map)
+            self.assertIn("2025", new_map)
+            self.assertIn("width=\"1200\"", old_map)
+            self.assertNotIn("Candidate co-mention in 1 publication(s)", old_map)
+            self.assertIn("Alignment/control cross-pillar candidate links", report)
+            self.assertIn(
+                "[1](<https://example.org/blog/2024/first/>)",
+                report,
+            )
+
+            repeated_analysis = dict(analysis)
+            repeated_analysis["co_mentions"] = [
+                (*edge[:3], 2, edge[4]),
+                *[row for row in analysis["co_mentions"] if row[0] != "2024"],
+            ]
+            repeated_map = render_topic_network_svg(repeated_analysis, "2024")
+            self.assertIn(
+                "Candidate co-mention in 2 publication(s)",
+                repeated_map,
+            )
+            self.assertIn("https://example.org/blog/2024/first/", repeated_map)
 
     def test_urgency_assessments_require_current_citations_and_retain_history(self) -> None:
         article = parse_article(
@@ -1118,6 +1246,23 @@ class PipelineTests(unittest.TestCase):
                     reviewer="reviewer-6",
                     evidence_statement_ids=[statement_id],
                 )
+                judge_id = create_urgency_assessment(
+                    connection,
+                    topic_id="oversight",
+                    taxonomy_version="1.0.0",
+                    period_start="2026-01-01",
+                    period_end="2026-03-31",
+                    urgency_score=5,
+                    confidence=0.65,
+                    rationale="Independent judge assessment.",
+                    uncertainty="The judge only saw a compact reviewed excerpt.",
+                    reviewer="external-judge-1",
+                    evidence_statement_ids=[statement_id],
+                    progress_status="partially_resolved",
+                    assessor_type="llm",
+                    judge_provider="independent-lab",
+                    judge_model="safety-judge-v1",
+                )
                 assessment_state = dict(
                     connection.execute(
                         "SELECT id, is_current FROM topic_urgency_assessments"
@@ -1140,10 +1285,19 @@ class PipelineTests(unittest.TestCase):
                     extract_statements(changed_article, "1.0.0"),
                 )
                 stale_assessments = list_urgency_assessments(connection)
-            self.assertEqual(assessment_state, {first_id: 0, second_id: 1})
-            self.assertEqual(len(current), 1)
+            self.assertEqual(assessment_state, {first_id: 0, second_id: 1, judge_id: 1})
+            self.assertEqual(len(current), 2)
             self.assertEqual(current[0][6], 3)
+            self.assertEqual(current[1][6], 5)
+            self.assertEqual(current[1][12:16], (
+            "partially_resolved",
+            "llm",
+            "independent-lab",
+            "safety-judge-v1",
+            ))
             self.assertIn("urgency 3/5", report)
+            self.assertIn("LLM judge independent-lab/safety-judge-v1", report)
+            self.assertIn("partially resolved", report)
             self.assertIn("Long-term effects remain unknown.", report)
             self.assertIn(article.url, report)
             self.assertEqual(stale_assessments, [])

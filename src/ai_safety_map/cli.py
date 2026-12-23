@@ -7,6 +7,7 @@ from pathlib import Path
 import sys
 
 from ai_safety_map.analysis import (
+    PROGRESS_STATUSES,
     ReportFilters,
     URGENCY_RUBRIC,
     create_urgency_assessment,
@@ -100,6 +101,11 @@ def build_parser() -> argparse.ArgumentParser:
     apply.add_argument("--summary", required=True)
     apply.add_argument("--excerpt")
     apply.add_argument("--confidence", type=float)
+    apply.add_argument(
+        "--evidence-id",
+        type=int,
+        help="Link the topic assessment to an accepted, current evidence statement from this article",
+    )
     evidence = subparsers.add_parser("evidence", help="Review extracted evidence statements")
     evidence_commands = evidence.add_subparsers(dest="evidence_command", required=True)
     evidence_queue = evidence_commands.add_parser("list", help="List evidence statement candidates")
@@ -197,6 +203,19 @@ def build_parser() -> argparse.ArgumentParser:
     urgency_add.add_argument("--rationale", required=True)
     urgency_add.add_argument("--uncertainty", required=True)
     urgency_add.add_argument("--reviewer", required=True)
+    urgency_add.add_argument(
+        "--progress",
+        choices=sorted(PROGRESS_STATUSES),
+        default="unassessed",
+        help="Source-supported state; never inferred from publication counts",
+    )
+    urgency_add.add_argument(
+        "--assessor-type",
+        choices=["human", "llm"],
+        default="human",
+    )
+    urgency_add.add_argument("--judge-provider")
+    urgency_add.add_argument("--judge-model")
     urgency_add.add_argument("--evidence-id", type=int, action="append", required=True)
     urgency_list = urgency_commands.add_parser("list", help="List current urgency assessments")
     urgency_list.add_argument("--database", type=Path, default=DEFAULT_DB)
@@ -538,6 +557,10 @@ def main() -> int:
                         uncertainty=args.uncertainty,
                         reviewer=args.reviewer,
                         evidence_statement_ids=args.evidence_id,
+                        progress_status=args.progress,
+                        assessor_type=args.assessor_type,
+                        judge_provider=args.judge_provider,
+                        judge_model=args.judge_model,
                     )
                     print(f"Recorded urgency assessment #{assessment_id}.")
                 else:
@@ -553,14 +576,23 @@ def main() -> int:
                         (
                             assessment_id, topic_id, category, version, period_start,
                             period_end, score, confidence, rationale, uncertainty,
-                            reviewer, reviewed_at,
+                            reviewer, reviewed_at, progress_status, assessor_type,
+                            judge_provider, judge_model,
                         ) = row
                         print(
                             f"#{assessment_id} {category} ({topic_id}; taxonomy {version}) "
                             f"{period_start} to {period_end}: urgency {score}/5 "
                             f"({URGENCY_RUBRIC[score].split(':', 1)[0]})"
                         )
-                        print(f"  Confidence: {confidence:.2f}; reviewed by {reviewer} on {reviewed_at}")
+                        assessor = (
+                            f"LLM judge {judge_provider}/{judge_model}"
+                            if assessor_type == "llm"
+                            else f"reviewer {reviewer}"
+                        )
+                        print(
+                            f"  Confidence: {confidence:.2f}; {assessor} "
+                            f"on {reviewed_at}; progress: {progress_status}"
+                        )
                         print(f"  Rationale: {rationale}")
                         print(f"  Uncertainty: {uncertainty}")
                         for evidence in list_urgency_evidence(connection, assessment_id):
@@ -606,6 +638,7 @@ def main() -> int:
                 taxonomy_version=taxonomy_version,
                 new_topic_id=args.new_topic,
                 confidence=args.confidence,
+                evidence_statement_id=args.evidence_id,
             )
         print(f"Recorded {args.decision} review for {args.topic} on {args.url}.")
         return 0

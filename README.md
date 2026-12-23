@@ -9,9 +9,14 @@ This snapshot indexes **225 current publications** across eight configured sourc
 Automated matching produced **233 topic candidates** and **3,959 evidence-statement candidates**; these are unreviewed and are not verified findings. Publication counts measure source activity, not safety risk or severity.
 
 - [Read the full report](docs/reports/2026-12-23.md)
-- [Open the report chart](docs/reports/2026-12-23.svg)
+- [Annual topic attention heatmap](docs/reports/2026-12-23-topics.svg)
+- [2026 alignment/control topic network](docs/reports/2026-12-23-map-2026.svg)
 
-![Publication attention by month and evidence stream](docs/reports/2026-12-23.svg)
+The map shows every taxonomy topic across alignment, cross-cutting, and control lanes. This snapshot has 162 year-specific candidate co-mention edges, no accepted topic links, and no urgency/progress assessments. Dashed links are candidate co-mentions within a publication, not causal relationships; solid arrows require an accepted, cited relationship. For readability, the network suppresses one-off co-mentions and the full report lists cross-pillar candidates with source links. Publication activity is shown separately from assessed urgency. Node sizes stay unassessed until a human or separately attributed judge records an urgency score and progress status.
+
+![Annual topic attention by evidence stream](docs/reports/2026-12-23-topics.svg)
+
+![2026 AI safety topic relationships across alignment and control](docs/reports/2026-12-23-map-2026.svg)
 
 ## Current MVP
 
@@ -66,6 +71,8 @@ ai-safety-map review apply --database data/state.db --taxonomy data/taxonomy.jso
 
 Use `--decision reject`, `--decision classify` (add a missed topic), or `--decision reclassify --new-topic <id>` as appropriate. Accepted classifications require both a concise source-grounded summary and an excerpt. The original article URL remains attached to every review.
 
+To make a reviewed evidence relationship appear between topic nodes, link each accepted topic review to an accepted statement from the same article with `--evidence-id <statement-id>`. Topic co-mentions stay dashed candidates until a reviewer records and accepts a source-linked relationship.
+
 The scanner also creates deterministic, rule-based evidence-statement candidates. These are sentence-level suggestions, not verified claims:
 
 ```powershell
@@ -89,11 +96,12 @@ ai-safety-map urgency add --database data/state.db --topic interpretability `
   --taxonomy-version 1.0.0 --period-start 2026-01-01 --period-end 2026-06-30 `
   --score 3 --confidence 0.7 --reviewer "reviewer-name" `
   --rationale "Why this concern merits the selected priority." `
-  --uncertainty "What evidence or scope limitations remain." --evidence-id 18
+  --uncertainty "What evidence or scope limitations remain." `
+  --progress mitigation_underway --evidence-id 18
 ai-safety-map urgency list --database data/state.db --topic interpretability
 ```
 
-The five-point rubric is Monitor, Low, Moderate, High, and Critical; confidence records the reviewer's confidence in that assessment. Each assessment links directly to cited source statements. New assessments for the same topic, taxonomy version, and period supersede but do not erase earlier reviews.
+The five-point rubric is Monitor, Low, Moderate, High, and Critical. Progress is separately recorded as emerging, active, mitigation underway, partially resolved, resolved, or unassessed; it must not be inferred from publication counts. Each assessment links directly to accepted, current source statements. LLM judge scores can be recorded with `--assessor-type llm --judge-provider <provider> --judge-model <model>` and remain separate from human assessments. No provider is called during scans or report generation. New assessments supersede earlier assessments from the same assessor while preserving their history.
 
 Record source-supported links between reviewed evidence statements, and model releases with evidence-backed lineage:
 

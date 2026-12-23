@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from datetime import date
 from html import escape
+import json
 import sqlite3
 from pathlib import Path
 from typing import Callable
@@ -13,6 +14,7 @@ from ai_safety_map.analysis import (
     list_urgency_assessments,
     list_urgency_evidence,
     publication_analysis,
+    temporal_topic_analysis,
 )
 from ai_safety_map.storage import list_source_health
 
@@ -21,6 +23,9 @@ def render_report(
     connection: sqlite3.Connection,
     filters: ReportFilters | None = None,
     chart_name: str | None = None,
+    timeline_name: str | None = None,
+    map_names: dict[str, str] | None = None,
+    temporal_analysis: dict[str, object] | None = None,
 ) -> str:
     filters = filters or ReportFilters()
     article_where, article_parameters = article_filter_sql(filters)
@@ -150,6 +155,7 @@ def render_report(
         article_parameters,
     ).fetchone()[0]
     analysis = publication_analysis(connection, filters)
+    temporal_analysis = temporal_analysis or temporal_topic_analysis(connection, filters)
     urgency_assessments = list_urgency_assessments(connection, filters)
     source_health = list_source_health(connection)
     last_run = connection.execute(
@@ -179,6 +185,87 @@ def render_report(
     selected_filters = [f"- {label}: `{value}`" for label, value in active_filters if value]
     lines.extend(["## Report scope", ""])
     lines.extend(selected_filters or ["- All indexed sources and topics"])
+    lines.extend(["", "## Safety-topic map over time", ""])
+    lines.append(
+        "The heatmap includes every topic in the current taxonomy and separates frontier-lab claims from independent observations. Cell values count publications tagged for a topic; they show research attention, not challenge severity or whether a problem is solved."
+    )
+    if timeline_name:
+        lines.extend(
+            [
+                "",
+                f"![Annual topic attention by evidence stream]({timeline_name})",
+                "",
+            ]
+        )
+    map_names = map_names or {}
+    years = temporal_analysis["years"]
+    latest_year = years[-1] if years else None
+    if latest_year and latest_year in map_names:
+        lines.extend(
+            [
+                "Each yearly network places all taxonomy topics in alignment, cross-cutting, and control lanes. Dashed edges are same-publication topic co-mentions (association candidates only); solid arrows require an accepted, source-linked evidence relationship. Node size reflects an explicit urgency assessment only; unassessed topics use the same small baseline node.",
+                "",
+                f"![Safety topic relationships in {latest_year}]({map_names[latest_year]})",
+                "",
+            ]
+        )
+    if map_names:
+        lines.append("Year-by-year topic networks:")
+        lines.extend(
+            f"- [{year}]({filename})"
+            for year, filename in sorted(map_names.items())
+        )
+        lines.append("")
+    topic_by_id = {str(row[0]): row for row in temporal_analysis["topics"]}
+    cross_pillar_edges = [
+        (year, source, target, count, source_urls)
+        for year, source, target, count, source_urls in temporal_analysis["co_mentions"]
+        if source in topic_by_id
+        and target in topic_by_id
+        and topic_by_id[source][2] != topic_by_id[target][2]
+    ]
+    lines.extend(
+        [
+            "### Alignment/control cross-pillar candidate links",
+            "",
+            "These are topic tags found in the same publication, not claims that one problem causes the other. Source links are provided for review.",
+            "",
+        ]
+    )
+    if cross_pillar_edges:
+        lines.extend(
+            [
+                "| Year | Candidate link | Publications | Sources |",
+                "|---:|---|---:|---|",
+            ]
+        )
+        for year, source, target, count, source_urls in cross_pillar_edges:
+            sources = ", ".join(
+                f"[{index + 1}](<{url}>)"
+                for index, url in enumerate(json.loads(source_urls))
+            )
+            lines.append(
+                f"| {year} | `{source}` — `{target}` | {count} | {sources} |"
+            )
+    else:
+        lines.append("- No cross-pillar candidate links in this report scope.")
+    lines.append("")
+    candidate_edge_count = len(temporal_analysis["co_mentions"])
+    accepted_edge_count = len(temporal_analysis["accepted_links"])
+    lines.append(
+        f"- Relationship coverage in this map: {candidate_edge_count} year-specific co-mention edges and {accepted_edge_count} accepted, reviewed topic links."
+    )
+    if not temporal_analysis["assessments"]:
+        lines.append(
+            "- No urgency or progress assessments have been recorded yet. Topic-size changes and solved/partially-resolved states therefore remain unassessed; article volume is not substituted for them."
+        )
+    lines.extend(
+        [
+            "- Urgency assessments retain their assessor identity. Human scores and separately attributed LLM judge scores are not silently combined; this report does not call external LLM providers.",
+            "- Accepted relationship edges are dated by their review record. Candidate co-mentions are dated by the cited publication year and never imply causation.",
+            "",
+        ]
+    )
     lines.extend(["", "## Publication attention", ""])
     lines.append(
         "Current indexed publication counts describe source activity only; they are not a measure of risk, severity, or urgency."
@@ -312,27 +399,35 @@ def render_report(
             lines.append("")
     else:
         lines.append("- No accepted evidence statements yet.")
-    lines.extend(["", "## Reviewer-assessed urgency", ""])
+    lines.extend(["", "## Attributable urgency and progress assessments", ""])
     lines.append(
-        "Urgency scores are explicit, time-bounded human assessments with cited evidence; they are not computed from publication counts."
+        "Scores are time-bounded and cited. Human and LLM judge assessments are attributed separately; neither is computed from publication counts."
     )
     if urgency_assessments:
         for row in urgency_assessments:
             (
                 assessment_id, topic_id, category, version, period_start, period_end,
                 score, confidence, rationale, uncertainty, reviewer, reviewed_at,
+                progress_status, assessor_type, judge_provider, judge_model,
             ) = row
+            assessor = (
+                f"LLM judge {judge_provider}/{judge_model}"
+                if assessor_type == "llm"
+                else f"Human reviewer {reviewer}"
+            )
             lines.extend(
                 [
                     f"### {category} (`{topic_id}`): urgency {score}/5 "
                     f"({URGENCY_RUBRIC[score].split(':', 1)[0]})",
                     f"- Assessment period: {period_start} to {period_end}",
                     f"- Rubric: {URGENCY_RUBRIC[score]}",
+                    f"- Progress status: {progress_status.replace('_', ' ')}",
                     f"- Taxonomy version: {version}",
-                    f"- Reviewer confidence: {confidence:.2f}",
+                    f"- Assessor: {assessor}",
+                    f"- Assessor confidence: {confidence:.2f}",
                     f"- Rationale: {rationale}",
                     f"- Uncertainty: {uncertainty}",
-                    f"- Reviewed by: {reviewer} on {reviewed_at}",
+                    f"- Recorded on: {reviewed_at}",
                     "- Cited evidence:",
                 ]
             )
@@ -429,6 +524,249 @@ def render_report(
             lines.append(f"- Model/system version: {model_version}")
         lines.append("")
     return "\n".join(lines).rstrip() + "\n"
+
+
+def render_topic_timeline_svg(analysis: dict[str, object]) -> str:
+    topics = analysis["topics"]
+    years = analysis["years"]
+    activity = {
+        (str(year), str(topic_id), str(stream)): int(count)
+        for year, topic_id, stream, count in analysis["activity"]
+    }
+    streams = (
+        ("frontier_claim", "Frontier-lab claims", "#2563eb"),
+        ("independent_observation", "Independent observations", "#dc2626"),
+    )
+    row_height = 22
+    left = 275
+    cell_width = 62
+    year_width = cell_width * len(streams)
+    width = left + year_width * len(years) + 28
+    height = 104 + row_height * len(topics)
+    maximum = max(activity.values(), default=0)
+    output = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">',
+        "<title>Annual publication attention for every safety topic, separated by evidence stream</title>",
+        '<rect width="100%" height="100%" fill="white"/>',
+        '<text x="18" y="25" font-size="17" font-weight="bold" fill="#0f172a">Annual publication attention by safety topic</text>',
+        '<text x="18" y="44" font-size="11" fill="#475569">Cell counts are tagged publications, not severity. Topics with no matches remain visible.</text>',
+    ]
+    for year_index, year in enumerate(years):
+        year_x = left + year_index * year_width
+        output.append(
+            f'<text x="{year_x + year_width / 2}" y="66" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f172a">{escape(str(year))}</text>'
+        )
+        for stream_index, (stream, label, color) in enumerate(streams):
+            x = year_x + stream_index * cell_width
+            short_label = "Claim" if stream == "frontier_claim" else "Independent"
+            output.append(
+                f'<text x="{x + cell_width / 2}" y="83" text-anchor="middle" font-size="9" fill="{color}">{short_label}</text>'
+            )
+    for row_index, (topic_id, category, pillar, description) in enumerate(topics):
+        y = 96 + row_index * row_height
+        label = f"{topic_id}  ·  {category} / {pillar}"
+        output.append(
+            f'<text x="14" y="{y + 14}" font-size="10" fill="#1e293b">{escape(label[:42])}'
+            f'<title>{escape(str(description))}</title></text>'
+        )
+        for year_index, year in enumerate(years):
+            for stream_index, (stream, stream_label, color) in enumerate(streams):
+                count = activity.get((str(year), str(topic_id), stream), 0)
+                x = left + year_index * year_width + stream_index * cell_width
+                opacity = 0.06 if not count or not maximum else 0.15 + 0.78 * (count / maximum) ** 0.5
+                output.append(
+                    f'<rect x="{x + 2}" y="{y}" width="{cell_width - 4}" height="{row_height - 2}" rx="2" fill="{color}" fill-opacity="{opacity:.2f}">'
+                    f'<title>{escape(str(year))} — {escape(str(topic_id))} — {stream_label}: {count} publications</title></rect>'
+                )
+                if count:
+                    output.append(
+                        f'<text x="{x + cell_width / 2}" y="{y + 14}" text-anchor="middle" font-size="10" fill="#0f172a">{count}</text>'
+                    )
+    output.extend(
+        [
+            "</svg>",
+            "",
+        ]
+    )
+    return "\n".join(output)
+
+
+def render_topic_network_svg(
+    analysis: dict[str, object],
+    year: str,
+) -> str:
+    topics = analysis["topics"]
+    pillars = ("alignment", "both", "control")
+    pillar_labels = {
+        "alignment": "AI alignment",
+        "both": "Cross-cutting",
+        "control": "AI control",
+    }
+    pillar_colors = {
+        "alignment": "#2563eb",
+        "both": "#7c3aed",
+        "control": "#08916b",
+    }
+    lane_lefts = {"alignment": 20, "both": 410, "control": 800}
+    lane_width = 380
+    top = 108
+    row_height = 58
+    pillar_topics = {
+        pillar: [row for row in topics if row[2] == pillar]
+        for pillar in pillars
+    }
+    maximum_rows = max((len(rows) + 1) // 2 for rows in pillar_topics.values()) or 1
+    height = max(820, top + maximum_rows * row_height + 140)
+    width = 1200
+    positions: dict[str, tuple[float, float]] = {}
+    topic_labels: dict[str, str] = {}
+    topic_info = {str(row[0]): row for row in topics}
+    for pillar in pillars:
+        rows = pillar_topics[pillar]
+        lane_left = lane_lefts[pillar]
+        for index, row in enumerate(rows):
+            topic_id = str(row[0])
+            column = index % 2
+            row_index = index // 2
+            y = top + row_index * row_height + row_height / 2
+            positions[topic_id] = (lane_left + 14 + column * 184, y)
+            topic_labels[topic_id] = topic_id.replace("-", " ")
+
+    counts_by_topic: dict[str, dict[str, int]] = {}
+    for item_year, topic_id, stream, count in analysis["activity"]:
+        if str(item_year) == year:
+            counts_by_topic.setdefault(str(topic_id), {})[str(stream)] = int(count)
+    assessment_by_topic: dict[str, list[tuple[object, ...]]] = {}
+    for assessment in analysis["assessments"]:
+        if assessment[5][:4] == year:
+            assessment_by_topic.setdefault(str(assessment[1]), []).append(assessment)
+    score_colors = {
+        1: "#bbf7d0",
+        2: "#86efac",
+        3: "#fde68a",
+        4: "#fdba74",
+        5: "#fca5a5",
+    }
+    edges: list[tuple[float, str]] = []
+    for edge_year, source, target, count, source_urls in analysis["co_mentions"]:
+        if str(edge_year) == year and source in positions and target in positions:
+            cross_pillar = topic_info[str(source)][2] != topic_info[str(target)][2]
+            if count < (2 if cross_pillar else 3):
+                continue
+            start_x, start_y = positions[str(source)]
+            end_x, end_y = positions[str(target)]
+            curve_x = (start_x + end_x) / 2
+            bend = 10 if (str(source) + str(target)) < (str(target) + str(source)) else -10
+            source_links = ", ".join(json.loads(source_urls))
+            edges.append(
+                (
+                    0,
+                    f'<path d="M {start_x + 9:.1f} {start_y:.1f} Q {curve_x:.1f} {(start_y + end_y) / 2 + bend:.1f} {end_x - 9:.1f} {end_y:.1f}" fill="none" stroke="#64748b" stroke-width="{min(3.2, 0.8 + float(count) ** 0.5):.1f}" stroke-dasharray="5 4" stroke-opacity="0.52"><title>Candidate co-mention in {count} publication(s); association only, not a reviewed or causal relationship. Sources: {escape(source_links)}</title></path>',
+                )
+            )
+    for edge in analysis["accepted_links"]:
+        (
+            edge_year, source, target, relation_type, source_span, explanation,
+            confidence, review_summary, reviewer, source_url, target_url,
+        ) = edge
+        if str(edge_year) != year or source not in positions or target not in positions:
+            continue
+        start_x, start_y = positions[str(source)]
+        end_x, end_y = positions[str(target)]
+        curve_x = (start_x + end_x) / 2
+        relation_color = "#b91c1c" if relation_type == "causal" else "#334155"
+        edges.append(
+            (
+                1,
+                f'<path d="M {start_x + 9:.1f} {start_y:.1f} Q {curve_x:.1f} {(start_y + end_y) / 2:.1f} {end_x - 9:.1f} {end_y:.1f}" fill="none" stroke="{relation_color}" stroke-width="2" marker-end="url(#arrow)"><title>Accepted {escape(str(relation_type))} relationship; reviewed by {escape(str(reviewer))}; confidence: {confidence}; review: {escape(str(review_summary))}. {escape(str(explanation))} Supporting span: {escape(str(source_span))} [{escape(str(source_url))}] → [{escape(str(target_url))}]</title></path>',
+            )
+        )
+    output = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}">',
+        f"<title>AI safety topic network for {escape(year)}. Node size encodes assessed urgency only; candidate publication co-mentions are dashed.</title>",
+        '<defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="3" orient="auto"><path d="M0,0 L0,6 L8,3 z" fill="#334155"/></marker></defs>',
+        '<rect width="100%" height="100%" fill="white"/>',
+        f'<text x="24" y="28" font-size="18" font-weight="bold" fill="#0f172a">AI safety problem map — {escape(year)}</text>',
+        '<text x="24" y="49" font-size="11" fill="#475569">All current taxonomy topics are shown. Node size is explicit assessed urgency (1–5), not publication volume.</text>',
+        '<text x="24" y="66" font-size="11" fill="#475569">Dashed candidates: cross-pillar links in 2+ publications; within-pillar links in 3+. Hover for sources.</text>',
+        '<text x="24" y="81" font-size="11" fill="#475569">Solid arrows are accepted source-linked relationships, dated by review year. Neither edge implies causation by itself.</text>',
+    ]
+    for pillar in pillars:
+        lane_left = lane_lefts[pillar]
+        lane_rows = pillar_topics[pillar]
+        output.append(
+            f'<rect x="{lane_left}" y="92" width="{lane_width}" height="{height - 118}" rx="8" fill="{pillar_colors[pillar]}" fill-opacity="0.035" stroke="{pillar_colors[pillar]}" stroke-opacity="0.15"/>'
+        )
+        output.append(
+            f'<text x="{lane_left + 14}" y="111" font-size="12" font-weight="bold" fill="{pillar_colors[pillar]}">{pillar_labels[pillar]} ({len(lane_rows)} topics)</text>'
+        )
+    output.extend(item[1] for item in sorted(edges, key=lambda item: item[0]))
+    for topic_id, row in topic_info.items():
+        x, y = positions[topic_id]
+        _, category, pillar, description = row
+        counts = counts_by_topic.get(topic_id, {})
+        topic_assessments = assessment_by_topic.get(topic_id, [])
+        human = [item for item in topic_assessments if item[13] == "human"]
+        llm = [item for item in topic_assessments if item[13] == "llm"]
+        latest_human = max(human, key=lambda item: str(item[11])) if human else None
+        latest_llm_by_judge: dict[tuple[str, str], tuple[object, ...]] = {}
+        for item in llm:
+            key = (str(item[14]), str(item[15]))
+            if key not in latest_llm_by_judge or str(item[11]) > str(latest_llm_by_judge[key][11]):
+                latest_llm_by_judge[key] = item
+        human_score = int(latest_human[6]) if latest_human else None
+        radius = 5 + human_score * 2.5 if human_score is not None else 6
+        fill = score_colors.get(human_score, "#cbd5e1")
+        tooltip_lines = [
+            f"{topic_id} ({category}; {pillar})",
+            str(description),
+            f"Frontier-lab publication mentions: {counts.get('frontier_claim', 0)}",
+            f"Independent-observation publication mentions: {counts.get('independent_observation', 0)}",
+        ]
+        if latest_human:
+            tooltip_lines.append(
+                f"Human urgency: {latest_human[6]}/5; progress: {latest_human[12]}; reviewer: {latest_human[10]}; confidence: {latest_human[7]:.2f}"
+            )
+        else:
+            tooltip_lines.append("Human urgency/progress: unassessed")
+        for item in latest_llm_by_judge.values():
+            tooltip_lines.append(
+                f"LLM urgency: {item[6]}/5; progress: {item[12]}; judge: {item[14]}/{item[15]}; confidence: {item[7]:.2f}"
+            )
+        output.append(
+            f'<circle cx="{x}" cy="{y:.1f}" r="{radius:.1f}" fill="{fill}" stroke="{pillar_colors[pillar]}" stroke-width="2"><title>{escape(" — ".join(tooltip_lines))}</title></circle>'
+        )
+        for ring_index, item in enumerate(latest_llm_by_judge.values()):
+            ring_radius = 10 + int(item[6]) * 2.5 + ring_index * 3
+            output.append(
+                f'<circle cx="{x}" cy="{y:.1f}" r="{ring_radius:.1f}" fill="none" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="3 2"><title>Separate LLM judge score {item[6]}/5 from {escape(str(item[14]))}/{escape(str(item[15]))}; progress {escape(str(item[12]))}</title></circle>'
+            )
+        label = topic_labels[topic_id]
+        status_label = "unassessed"
+        if latest_human:
+            status_label = (
+                f"Human {human_score}/5 · {str(latest_human[12]).replace('_', ' ')}"
+            )
+        llm_labels = [f"LLM {item[6]}/5" for item in latest_llm_by_judge.values()]
+        if llm_labels:
+            status_label += " · " + ", ".join(llm_labels)
+        output.append(
+            f'<text x="{x + 17}" y="{y - 2:.1f}" font-size="10" fill="#1e293b">{escape(label[:28])}'
+            f'<title>{escape(" | ".join(tooltip_lines))}</title></text>'
+        )
+        output.append(
+            f'<text x="{x + 17}" y="{y + 12:.1f}" font-size="9" fill="#475569">{escape(status_label[:32])}'
+            f'<title>{escape(" | ".join(tooltip_lines))}</title></text>'
+        )
+    output.extend(
+        [
+            f'<circle cx="34" cy="{height - 37}" r="6" fill="#fde68a" stroke="#475569"/><text x="46" y="{height - 33}" font-size="10" fill="#334155">Human-assessed urgency scales node size (1–5); gray small node = unassessed</text>',
+            f'<circle cx="34" cy="{height - 17}" r="9" fill="none" stroke="#7c3aed" stroke-width="1.5" stroke-dasharray="3 2"/><text x="50" y="{height - 13}" font-size="10" fill="#334155">LLM judge urgency shown by separate dashed ring; not averaged into human score</text>',
+            "</svg>",
+            "",
+        ]
+    )
+    return "\n".join(output)
 
 
 def render_analysis_svg(analysis: dict[str, list[tuple[object, ...]]]) -> str:
@@ -559,8 +897,24 @@ def write_report(
     output.parent.mkdir(parents=True, exist_ok=True)
     chart = output.with_suffix(".svg")
     analysis = publication_analysis(connection, filters)
+    temporal = temporal_topic_analysis(connection, filters)
+    timeline = output.with_name(f"{output.stem}-topics.svg")
+    map_paths = {
+        str(year): output.with_name(f"{output.stem}-map-{year}.svg")
+        for year in temporal["years"]
+    }
     chart.write_text(render_analysis_svg(analysis), encoding="utf-8")
+    timeline.write_text(render_topic_timeline_svg(temporal), encoding="utf-8")
+    for year, map_path in map_paths.items():
+        map_path.write_text(render_topic_network_svg(temporal, year), encoding="utf-8")
     output.write_text(
-        render_report(connection, filters, chart.name),
+        render_report(
+            connection,
+            filters,
+            chart.name,
+            timeline.name,
+            {year: map_path.name for year, map_path in map_paths.items()},
+            temporal,
+        ),
         encoding="utf-8",
     )
