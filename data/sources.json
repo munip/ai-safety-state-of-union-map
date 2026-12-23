@@ -41,7 +41,7 @@
     "listing_url": "https://www.redwoodresearch.org/blog",
     "host": "www.redwoodresearch.org",
     "path_pattern": "^/blog/[^/]+/?$",
-    "max_articles": 100
+    "max_articles": 500
   },
   {
     "id": "anthropic-system-cards",
