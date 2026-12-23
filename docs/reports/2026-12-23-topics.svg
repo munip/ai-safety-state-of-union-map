@@ -1,0 +1,506 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="799" height="1116" viewBox="0 0 799 1116">
+<title>Annual publication attention for every safety topic, separated by evidence stream</title>
+<rect width="100%" height="100%" fill="white"/>
+<text x="18" y="25" font-size="17" font-weight="bold" fill="#0f172a">Annual publication attention by safety topic</text>
+<text x="18" y="44" font-size="11" fill="#475569">Cell counts are tagged publications, not severity. Topics with no matches remain visible.</text>
+<text x="337.0" y="66" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f172a">2023</text>
+<text x="306.0" y="83" text-anchor="middle" font-size="9" fill="#2563eb">Claim</text>
+<text x="368.0" y="83" text-anchor="middle" font-size="9" fill="#dc2626">Independent</text>
+<text x="461.0" y="66" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f172a">2024</text>
+<text x="430.0" y="83" text-anchor="middle" font-size="9" fill="#2563eb">Claim</text>
+<text x="492.0" y="83" text-anchor="middle" font-size="9" fill="#dc2626">Independent</text>
+<text x="585.0" y="66" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f172a">2025</text>
+<text x="554.0" y="83" text-anchor="middle" font-size="9" fill="#2563eb">Claim</text>
+<text x="616.0" y="83" text-anchor="middle" font-size="9" fill="#dc2626">Independent</text>
+<text x="709.0" y="66" text-anchor="middle" font-size="13" font-weight="bold" fill="#0f172a">2026</text>
+<text x="678.0" y="83" text-anchor="middle" font-size="9" fill="#2563eb">Claim</text>
+<text x="740.0" y="83" text-anchor="middle" font-size="9" fill="#dc2626">Independent</text>
+<text x="14" y="110" font-size="10" fill="#1e293b">agent-foundations  ·  Alignment theory / a<title>Foundational questions about agency, objectives, optimization, and robustly aligned behavior.</title></text>
+<rect x="277" y="96" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — agent-foundations — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="96" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — agent-foundations — Independent observations: 0 publications</title></rect>
+<rect x="401" y="96" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — agent-foundations — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="96" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — agent-foundations — Independent observations: 0 publications</title></rect>
+<rect x="525" y="96" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — agent-foundations — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="96" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — agent-foundations — Independent observations: 0 publications</title></rect>
+<rect x="649" y="96" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2026 — agent-foundations — Frontier-lab claims: 0 publications</title></rect>
+<rect x="711" y="96" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.34"><title>2026 — agent-foundations — Independent observations: 1 publications</title></rect>
+<text x="740.0" y="110" text-anchor="middle" font-size="10" fill="#0f172a">1</text>
+<text x="14" y="132" font-size="10" fill="#1e293b">goal-misgeneralization  ·  Alignment theor<title>Cases where a learned system pursues an unintended goal while retaining strong task performance.</title></text>
+<rect x="277" y="118" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — goal-misgeneralization — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="118" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — goal-misgeneralization — Independent observations: 0 publications</title></rect>
+<rect x="401" y="118" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — goal-misgeneralization — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="118" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — goal-misgeneralization — Independent observations: 0 publications</title></rect>
+<rect x="525" y="118" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — goal-misgeneralization — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="118" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — goal-misgeneralization — Independent observations: 0 publications</title></rect>
+<rect x="649" y="118" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2026 — goal-misgeneralization — Frontier-lab claims: 0 publications</title></rect>
+<rect x="711" y="118" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2026 — goal-misgeneralization — Independent observations: 0 publications</title></rect>
+<text x="14" y="154" font-size="10" fill="#1e293b">learning-from-feedback  ·  Alignment theor<title>Training and alignment methods that learn from human or AI-generated feedback.</title></text>
+<rect x="277" y="140" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.34"><title>2023 — learning-from-feedback — Frontier-lab claims: 1 publications</title></rect>
+<text x="306.0" y="154" text-anchor="middle" font-size="10" fill="#0f172a">1</text>
+<rect x="339" y="140" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — learning-from-feedback — Independent observations: 0 publications</title></rect>
+<rect x="401" y="140" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.43"><title>2024 — learning-from-feedback — Frontier-lab claims: 2 publications</title></rect>
+<text x="430.0" y="154" text-anchor="middle" font-size="10" fill="#0f172a">2</text>
+<rect x="463" y="140" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — learning-from-feedback — Independent observations: 0 publications</title></rect>
+<rect x="525" y="140" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — learning-from-feedback — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="140" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — learning-from-feedback — Independent observations: 0 publications</title></rect>
+<rect x="649" y="140" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.70"><title>2026 — learning-from-feedback — Frontier-lab claims: 8 publications</title></rect>
+<text x="678.0" y="154" text-anchor="middle" font-size="10" fill="#0f172a">8</text>
+<rect x="711" y="140" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.59"><title>2026 — learning-from-feedback — Independent observations: 5 publications</title></rect>
+<text x="740.0" y="154" text-anchor="middle" font-size="10" fill="#0f172a">5</text>
+<text x="14" y="176" font-size="10" fill="#1e293b">model-organisms  ·  Alignment theory / ali<title>Purpose-built models or training setups used to study mechanisms of misalignment and alignment.</title></text>
+<rect x="277" y="162" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — model-organisms — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="162" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — model-organisms — Independent observations: 0 publications</title></rect>
+<rect x="401" y="162" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — model-organisms — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="162" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — model-organisms — Independent observations: 0 publications</title></rect>
+<rect x="525" y="162" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — model-organisms — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="162" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.63"><title>2025 — model-organisms — Independent observations: 6 publications</title></rect>
+<text x="616.0" y="176" text-anchor="middle" font-size="10" fill="#0f172a">6</text>
+<rect x="649" y="162" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.73"><title>2026 — model-organisms — Frontier-lab claims: 9 publications</title></rect>
+<text x="678.0" y="176" text-anchor="middle" font-size="10" fill="#0f172a">9</text>
+<rect x="711" y="162" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.93"><title>2026 — model-organisms — Independent observations: 16 publications</title></rect>
+<text x="740.0" y="176" text-anchor="middle" font-size="10" fill="#0f172a">16</text>
+<text x="14" y="198" font-size="10" fill="#1e293b">reward-specification  ·  Alignment theory <title>Specifying objectives and reward signals so optimization promotes intended behavior.</title></text>
+<rect x="277" y="184" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — reward-specification — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="184" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — reward-specification — Independent observations: 0 publications</title></rect>
+<rect x="401" y="184" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — reward-specification — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="184" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — reward-specification — Independent observations: 0 publications</title></rect>
+<rect x="525" y="184" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — reward-specification — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="184" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.34"><title>2025 — reward-specification — Independent observations: 1 publications</title></rect>
+<text x="616.0" y="198" text-anchor="middle" font-size="10" fill="#0f172a">1</text>
+<rect x="649" y="184" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.34"><title>2026 — reward-specification — Frontier-lab claims: 1 publications</title></rect>
+<text x="678.0" y="198" text-anchor="middle" font-size="10" fill="#0f172a">1</text>
+<rect x="711" y="184" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.34"><title>2026 — reward-specification — Independent observations: 1 publications</title></rect>
+<text x="740.0" y="198" text-anchor="middle" font-size="10" fill="#0f172a">1</text>
+<text x="14" y="220" font-size="10" fill="#1e293b">circuits  ·  Interpretability / alignment<title>Identifying interacting model components and causal circuits that implement computations.</title></text>
+<rect x="277" y="206" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — circuits — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="206" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — circuits — Independent observations: 0 publications</title></rect>
+<rect x="401" y="206" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — circuits — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="206" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — circuits — Independent observations: 0 publications</title></rect>
+<rect x="525" y="206" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — circuits — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="206" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — circuits — Independent observations: 0 publications</title></rect>
+<rect x="649" y="206" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2026 — circuits — Frontier-lab claims: 0 publications</title></rect>
+<rect x="711" y="206" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2026 — circuits — Independent observations: 0 publications</title></rect>
+<text x="14" y="242" font-size="10" fill="#1e293b">mechanistic-interpretability  ·  Interpret<title>Reverse-engineering model internals to identify the mechanisms that produce behaviors.</title></text>
+<rect x="277" y="228" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — mechanistic-interpretability — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="228" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — mechanistic-interpretability — Independent observations: 0 publications</title></rect>
+<rect x="401" y="228" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — mechanistic-interpretability — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="228" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — mechanistic-interpretability — Independent observations: 0 publications</title></rect>
+<rect x="525" y="228" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — mechanistic-interpretability — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="228" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.49"><title>2025 — mechanistic-interpretability — Independent observations: 3 publications</title></rect>
+<text x="616.0" y="242" text-anchor="middle" font-size="10" fill="#0f172a">3</text>
+<rect x="649" y="228" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.88"><title>2026 — mechanistic-interpretability — Frontier-lab claims: 14 publications</title></rect>
+<text x="678.0" y="242" text-anchor="middle" font-size="10" fill="#0f172a">14</text>
+<rect x="711" y="228" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.54"><title>2026 — mechanistic-interpretability — Independent observations: 4 publications</title></rect>
+<text x="740.0" y="242" text-anchor="middle" font-size="10" fill="#0f172a">4</text>
+<text x="14" y="264" font-size="10" fill="#1e293b">probing  ·  Interpretability / alignment<title>Testing what information is represented in activations using probes or related readouts.</title></text>
+<rect x="277" y="250" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — probing — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="250" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — probing — Independent observations: 0 publications</title></rect>
+<rect x="401" y="250" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — probing — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="250" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — probing — Independent observations: 0 publications</title></rect>
+<rect x="525" y="250" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — probing — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="250" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.34"><title>2025 — probing — Independent observations: 1 publications</title></rect>
+<text x="616.0" y="264" text-anchor="middle" font-size="10" fill="#0f172a">1</text>
+<rect x="649" y="250" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.88"><title>2026 — probing — Frontier-lab claims: 14 publications</title></rect>
+<text x="678.0" y="264" text-anchor="middle" font-size="10" fill="#0f172a">14</text>
+<rect x="711" y="250" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.34"><title>2026 — probing — Independent observations: 1 publications</title></rect>
+<text x="740.0" y="264" text-anchor="middle" font-size="10" fill="#0f172a">1</text>
+<text x="14" y="286" font-size="10" fill="#1e293b">representation-engineering  ·  Interpretab<title>Steering or modifying model behavior through controlled changes to internal representations.</title></text>
+<rect x="277" y="272" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — representation-engineering — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="272" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — representation-engineering — Independent observations: 0 publications</title></rect>
+<rect x="401" y="272" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — representation-engineering — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="272" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — representation-engineering — Independent observations: 0 publications</title></rect>
+<rect x="525" y="272" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — representation-engineering — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="272" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — representation-engineering — Independent observations: 0 publications</title></rect>
+<rect x="649" y="272" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.34"><title>2026 — representation-engineering — Frontier-lab claims: 1 publications</title></rect>
+<text x="678.0" y="286" text-anchor="middle" font-size="10" fill="#0f172a">1</text>
+<rect x="711" y="272" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2026 — representation-engineering — Independent observations: 0 publications</title></rect>
+<text x="14" y="308" font-size="10" fill="#1e293b">sae-features  ·  Interpretability / alignm<title>Finding and interpreting internal features, including sparse-autoencoder decompositions.</title></text>
+<rect x="277" y="294" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — sae-features — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="294" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — sae-features — Independent observations: 0 publications</title></rect>
+<rect x="401" y="294" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — sae-features — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="294" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — sae-features — Independent observations: 0 publications</title></rect>
+<rect x="525" y="294" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — sae-features — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="294" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.34"><title>2025 — sae-features — Independent observations: 1 publications</title></rect>
+<text x="616.0" y="308" text-anchor="middle" font-size="10" fill="#0f172a">1</text>
+<rect x="649" y="294" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.63"><title>2026 — sae-features — Frontier-lab claims: 6 publications</title></rect>
+<text x="678.0" y="308" text-anchor="middle" font-size="10" fill="#0f172a">6</text>
+<rect x="711" y="294" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2026 — sae-features — Independent observations: 0 publications</title></rect>
+<text x="14" y="330" font-size="10" fill="#1e293b">distribution-shift  ·  Robustness &amp; advers<title>Behavior changes when deployment inputs or environments differ from training conditions.</title></text>
+<rect x="277" y="316" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — distribution-shift — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="316" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — distribution-shift — Independent observations: 0 publications</title></rect>
+<rect x="401" y="316" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — distribution-shift — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="316" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — distribution-shift — Independent observations: 0 publications</title></rect>
+<rect x="525" y="316" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — distribution-shift — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="316" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.49"><title>2025 — distribution-shift — Independent observations: 3 publications</title></rect>
+<text x="616.0" y="330" text-anchor="middle" font-size="10" fill="#0f172a">3</text>
+<rect x="649" y="316" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.49"><title>2026 — distribution-shift — Frontier-lab claims: 3 publications</title></rect>
+<text x="678.0" y="330" text-anchor="middle" font-size="10" fill="#0f172a">3</text>
+<rect x="711" y="316" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.59"><title>2026 — distribution-shift — Independent observations: 5 publications</title></rect>
+<text x="740.0" y="330" text-anchor="middle" font-size="10" fill="#0f172a">5</text>
+<text x="14" y="352" font-size="10" fill="#1e293b">multi-agent-dynamics  ·  Agent safety / bo<title>Emergent safety properties of interactions among multiple AI systems or human-AI teams.</title></text>
+<rect x="277" y="338" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — multi-agent-dynamics — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="338" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — multi-agent-dynamics — Independent observations: 0 publications</title></rect>
+<rect x="401" y="338" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — multi-agent-dynamics — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="338" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — multi-agent-dynamics — Independent observations: 0 publications</title></rect>
+<rect x="525" y="338" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — multi-agent-dynamics — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="338" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — multi-agent-dynamics — Independent observations: 0 publications</title></rect>
+<rect x="649" y="338" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.43"><title>2026 — multi-agent-dynamics — Frontier-lab claims: 2 publications</title></rect>
+<text x="678.0" y="352" text-anchor="middle" font-size="10" fill="#0f172a">2</text>
+<rect x="711" y="338" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.49"><title>2026 — multi-agent-dynamics — Independent observations: 3 publications</title></rect>
+<text x="740.0" y="352" text-anchor="middle" font-size="10" fill="#0f172a">3</text>
+<text x="14" y="374" font-size="10" fill="#1e293b">scalable-oversight  ·  Alignment theory / <title>Methods for providing effective supervision as model capability or task complexity exceeds human capacity.</title></text>
+<rect x="277" y="360" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — scalable-oversight — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="360" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — scalable-oversight — Independent observations: 0 publications</title></rect>
+<rect x="401" y="360" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — scalable-oversight — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="360" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — scalable-oversight — Independent observations: 0 publications</title></rect>
+<rect x="525" y="360" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — scalable-oversight — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="360" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.34"><title>2025 — scalable-oversight — Independent observations: 1 publications</title></rect>
+<text x="616.0" y="374" text-anchor="middle" font-size="10" fill="#0f172a">1</text>
+<rect x="649" y="360" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.43"><title>2026 — scalable-oversight — Frontier-lab claims: 2 publications</title></rect>
+<text x="678.0" y="374" text-anchor="middle" font-size="10" fill="#0f172a">2</text>
+<rect x="711" y="360" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.54"><title>2026 — scalable-oversight — Independent observations: 4 publications</title></rect>
+<text x="740.0" y="374" text-anchor="middle" font-size="10" fill="#0f172a">4</text>
+<text x="14" y="396" font-size="10" fill="#1e293b">biosecurity-policy  ·  Biosecurity / both<title>Policies and governance measures for reducing risks of biological misuse involving AI.</title></text>
+<rect x="277" y="382" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — biosecurity-policy — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="382" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — biosecurity-policy — Independent observations: 0 publications</title></rect>
+<rect x="401" y="382" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — biosecurity-policy — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="382" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — biosecurity-policy — Independent observations: 0 publications</title></rect>
+<rect x="525" y="382" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — biosecurity-policy — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="382" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — biosecurity-policy — Independent observations: 0 publications</title></rect>
+<rect x="649" y="382" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2026 — biosecurity-policy — Frontier-lab claims: 0 publications</title></rect>
+<rect x="711" y="382" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2026 — biosecurity-policy — Independent observations: 0 publications</title></rect>
+<text x="14" y="418" font-size="10" fill="#1e293b">benchmark-design  ·  Evals &amp; benchmarks / <title>Designing valid, robust benchmarks and measurement protocols for safety-relevant properties.</title></text>
+<rect x="277" y="404" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — benchmark-design — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="404" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — benchmark-design — Independent observations: 0 publications</title></rect>
+<rect x="401" y="404" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — benchmark-design — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="404" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — benchmark-design — Independent observations: 0 publications</title></rect>
+<rect x="525" y="404" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — benchmark-design — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="404" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — benchmark-design — Independent observations: 0 publications</title></rect>
+<rect x="649" y="404" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.43"><title>2026 — benchmark-design — Frontier-lab claims: 2 publications</title></rect>
+<text x="678.0" y="418" text-anchor="middle" font-size="10" fill="#0f172a">2</text>
+<rect x="711" y="404" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2026 — benchmark-design — Independent observations: 0 publications</title></rect>
+<text x="14" y="440" font-size="10" fill="#1e293b">scheming-deception-evals  ·  Evals &amp; bench<title>Evaluations of deceptive, scheming, sabotage, or oversight-evading behavior.</title></text>
+<rect x="277" y="426" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — scheming-deception-evals — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="426" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — scheming-deception-evals — Independent observations: 0 publications</title></rect>
+<rect x="401" y="426" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — scheming-deception-evals — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="426" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — scheming-deception-evals — Independent observations: 0 publications</title></rect>
+<rect x="525" y="426" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — scheming-deception-evals — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="426" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — scheming-deception-evals — Independent observations: 0 publications</title></rect>
+<rect x="649" y="426" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.43"><title>2026 — scheming-deception-evals — Frontier-lab claims: 2 publications</title></rect>
+<text x="678.0" y="440" text-anchor="middle" font-size="10" fill="#0f172a">2</text>
+<rect x="711" y="426" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2026 — scheming-deception-evals — Independent observations: 0 publications</title></rect>
+<text x="14" y="462" font-size="10" fill="#1e293b">international-coordination  ·  Governance <title>Cross-border coordination on AI safety policy, evaluation, and risk response.</title></text>
+<rect x="277" y="448" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — international-coordination — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="448" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — international-coordination — Independent observations: 0 publications</title></rect>
+<rect x="401" y="448" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — international-coordination — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="448" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — international-coordination — Independent observations: 0 publications</title></rect>
+<rect x="525" y="448" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — international-coordination — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="448" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.34"><title>2025 — international-coordination — Independent observations: 1 publications</title></rect>
+<text x="616.0" y="462" text-anchor="middle" font-size="10" fill="#0f172a">1</text>
+<rect x="649" y="448" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2026 — international-coordination — Frontier-lab claims: 0 publications</title></rect>
+<rect x="711" y="448" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2026 — international-coordination — Independent observations: 0 publications</title></rect>
+<text x="14" y="484" font-size="10" fill="#1e293b">liability  ·  Governance &amp; policy / both<title>Legal responsibility and liability arrangements for AI-related harms and safety failures.</title></text>
+<rect x="277" y="470" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — liability — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="470" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — liability — Independent observations: 0 publications</title></rect>
+<rect x="401" y="470" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — liability — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="470" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — liability — Independent observations: 0 publications</title></rect>
+<rect x="525" y="470" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — liability — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="470" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — liability — Independent observations: 0 publications</title></rect>
+<rect x="649" y="470" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2026 — liability — Frontier-lab claims: 0 publications</title></rect>
+<rect x="711" y="470" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2026 — liability — Independent observations: 0 publications</title></rect>
+<text x="14" y="506" font-size="10" fill="#1e293b">release-access-policy  ·  Governance &amp; pol<title>Policies governing model release, access, deployment, and staged availability.</title></text>
+<rect x="277" y="492" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — release-access-policy — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="492" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — release-access-policy — Independent observations: 0 publications</title></rect>
+<rect x="401" y="492" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — release-access-policy — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="492" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — release-access-policy — Independent observations: 0 publications</title></rect>
+<rect x="525" y="492" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — release-access-policy — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="492" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — release-access-policy — Independent observations: 0 publications</title></rect>
+<rect x="649" y="492" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2026 — release-access-policy — Frontier-lab claims: 0 publications</title></rect>
+<rect x="711" y="492" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2026 — release-access-policy — Independent observations: 0 publications</title></rect>
+<text x="14" y="528" font-size="10" fill="#1e293b">standards-audits  ·  Governance &amp; policy /<title>Standards, audits, and assurance processes for AI safety and risk management.</title></text>
+<rect x="277" y="514" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — standards-audits — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="514" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — standards-audits — Independent observations: 0 publications</title></rect>
+<rect x="401" y="514" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — standards-audits — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="514" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — standards-audits — Independent observations: 0 publications</title></rect>
+<rect x="525" y="514" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — standards-audits — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="514" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — standards-audits — Independent observations: 0 publications</title></rect>
+<rect x="649" y="514" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2026 — standards-audits — Frontier-lab claims: 0 publications</title></rect>
+<rect x="711" y="514" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2026 — standards-audits — Independent observations: 0 publications</title></rect>
+<text x="14" y="550" font-size="10" fill="#1e293b">cot-faithfulness  ·  Interpretability / bo<title>Assessing whether a model&#x27;s stated reasoning is faithful to the processes that caused its answer.</title></text>
+<rect x="277" y="536" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — cot-faithfulness — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="536" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — cot-faithfulness — Independent observations: 0 publications</title></rect>
+<rect x="401" y="536" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — cot-faithfulness — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="536" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — cot-faithfulness — Independent observations: 0 publications</title></rect>
+<rect x="525" y="536" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — cot-faithfulness — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="536" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — cot-faithfulness — Independent observations: 0 publications</title></rect>
+<rect x="649" y="536" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.34"><title>2026 — cot-faithfulness — Frontier-lab claims: 1 publications</title></rect>
+<text x="678.0" y="550" text-anchor="middle" font-size="10" fill="#0f172a">1</text>
+<rect x="711" y="536" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.54"><title>2026 — cot-faithfulness — Independent observations: 4 publications</title></rect>
+<text x="740.0" y="550" text-anchor="middle" font-size="10" fill="#0f172a">4</text>
+<text x="14" y="572" font-size="10" fill="#1e293b">adversarial-training  ·  Robustness &amp; adve<title>Training methods that improve behavior under adversarial or deliberately difficult inputs.</title></text>
+<rect x="277" y="558" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — adversarial-training — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="558" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — adversarial-training — Independent observations: 0 publications</title></rect>
+<rect x="401" y="558" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — adversarial-training — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="558" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — adversarial-training — Independent observations: 0 publications</title></rect>
+<rect x="525" y="558" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — adversarial-training — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="558" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.34"><title>2025 — adversarial-training — Independent observations: 1 publications</title></rect>
+<text x="616.0" y="572" text-anchor="middle" font-size="10" fill="#0f172a">1</text>
+<rect x="649" y="558" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.49"><title>2026 — adversarial-training — Frontier-lab claims: 3 publications</title></rect>
+<text x="678.0" y="572" text-anchor="middle" font-size="10" fill="#0f172a">3</text>
+<rect x="711" y="558" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.54"><title>2026 — adversarial-training — Independent observations: 4 publications</title></rect>
+<text x="740.0" y="572" text-anchor="middle" font-size="10" fill="#0f172a">4</text>
+<text x="14" y="594" font-size="10" fill="#1e293b">jailbreak-resistance  ·  Robustness &amp; adve<title>Resistance to adversarial prompts that attempt to bypass intended safety behavior.</title></text>
+<rect x="277" y="580" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — jailbreak-resistance — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="580" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — jailbreak-resistance — Independent observations: 0 publications</title></rect>
+<rect x="401" y="580" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — jailbreak-resistance — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="580" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — jailbreak-resistance — Independent observations: 0 publications</title></rect>
+<rect x="525" y="580" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — jailbreak-resistance — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="580" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — jailbreak-resistance — Independent observations: 0 publications</title></rect>
+<rect x="649" y="580" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.49"><title>2026 — jailbreak-resistance — Frontier-lab claims: 3 publications</title></rect>
+<text x="678.0" y="594" text-anchor="middle" font-size="10" fill="#0f172a">3</text>
+<rect x="711" y="580" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.34"><title>2026 — jailbreak-resistance — Independent observations: 1 publications</title></rect>
+<text x="740.0" y="594" text-anchor="middle" font-size="10" fill="#0f172a">1</text>
+<text x="14" y="616" font-size="10" fill="#1e293b">unlearning  ·  Robustness &amp; adversarial / <title>Methods for removing or suppressing learned capabilities, information, or behaviors.</title></text>
+<rect x="277" y="602" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — unlearning — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="602" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — unlearning — Independent observations: 0 publications</title></rect>
+<rect x="401" y="602" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — unlearning — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="602" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — unlearning — Independent observations: 0 publications</title></rect>
+<rect x="525" y="602" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — unlearning — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="602" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — unlearning — Independent observations: 0 publications</title></rect>
+<rect x="649" y="602" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.34"><title>2026 — unlearning — Frontier-lab claims: 1 publications</title></rect>
+<text x="678.0" y="616" text-anchor="middle" font-size="10" fill="#0f172a">1</text>
+<rect x="711" y="602" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2026 — unlearning — Independent observations: 0 publications</title></rect>
+<text x="14" y="638" font-size="10" fill="#1e293b">agent-oversight  ·  Agent safety / control<title>Human and automated oversight of systems acting over multiple steps or through tools.</title></text>
+<rect x="277" y="624" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — agent-oversight — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="624" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — agent-oversight — Independent observations: 0 publications</title></rect>
+<rect x="401" y="624" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — agent-oversight — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="624" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — agent-oversight — Independent observations: 0 publications</title></rect>
+<rect x="525" y="624" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — agent-oversight — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="624" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — agent-oversight — Independent observations: 0 publications</title></rect>
+<rect x="649" y="624" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2026 — agent-oversight — Frontier-lab claims: 0 publications</title></rect>
+<rect x="711" y="624" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.54"><title>2026 — agent-oversight — Independent observations: 4 publications</title></rect>
+<text x="740.0" y="638" text-anchor="middle" font-size="10" fill="#0f172a">4</text>
+<text x="14" y="660" font-size="10" fill="#1e293b">incident-analysis  ·  Agent safety / contr<title>Analyzing incidents and near misses involving deployed agents or agentic systems.</title></text>
+<rect x="277" y="646" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — incident-analysis — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="646" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — incident-analysis — Independent observations: 0 publications</title></rect>
+<rect x="401" y="646" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — incident-analysis — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="646" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — incident-analysis — Independent observations: 0 publications</title></rect>
+<rect x="525" y="646" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — incident-analysis — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="646" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — incident-analysis — Independent observations: 0 publications</title></rect>
+<rect x="649" y="646" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2026 — incident-analysis — Frontier-lab claims: 0 publications</title></rect>
+<rect x="711" y="646" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2026 — incident-analysis — Independent observations: 0 publications</title></rect>
+<text x="14" y="682" font-size="10" fill="#1e293b">long-horizon-tasks  ·  Agent safety / cont<title>Safety and reliability for tasks involving extended sequences of actions or delayed feedback.</title></text>
+<rect x="277" y="668" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — long-horizon-tasks — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="668" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — long-horizon-tasks — Independent observations: 0 publications</title></rect>
+<rect x="401" y="668" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — long-horizon-tasks — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="668" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — long-horizon-tasks — Independent observations: 0 publications</title></rect>
+<rect x="525" y="668" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — long-horizon-tasks — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="668" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — long-horizon-tasks — Independent observations: 0 publications</title></rect>
+<rect x="649" y="668" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2026 — long-horizon-tasks — Frontier-lab claims: 0 publications</title></rect>
+<rect x="711" y="668" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.49"><title>2026 — long-horizon-tasks — Independent observations: 3 publications</title></rect>
+<text x="740.0" y="682" text-anchor="middle" font-size="10" fill="#0f172a">3</text>
+<text x="14" y="704" font-size="10" fill="#1e293b">sandboxing-permissions  ·  Agent safety / <title>Sandboxing, permissions, and containment boundaries that constrain agent actions.</title></text>
+<rect x="277" y="690" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — sandboxing-permissions — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="690" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — sandboxing-permissions — Independent observations: 0 publications</title></rect>
+<rect x="401" y="690" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — sandboxing-permissions — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="690" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — sandboxing-permissions — Independent observations: 0 publications</title></rect>
+<rect x="525" y="690" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — sandboxing-permissions — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="690" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.34"><title>2025 — sandboxing-permissions — Independent observations: 1 publications</title></rect>
+<text x="616.0" y="704" text-anchor="middle" font-size="10" fill="#0f172a">1</text>
+<rect x="649" y="690" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.43"><title>2026 — sandboxing-permissions — Frontier-lab claims: 2 publications</title></rect>
+<text x="678.0" y="704" text-anchor="middle" font-size="10" fill="#0f172a">2</text>
+<rect x="711" y="690" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.59"><title>2026 — sandboxing-permissions — Independent observations: 5 publications</title></rect>
+<text x="740.0" y="704" text-anchor="middle" font-size="10" fill="#0f172a">5</text>
+<text x="14" y="726" font-size="10" fill="#1e293b">tool-computer-use  ·  Agent safety / contr<title>Safety risks and mitigations for agents using software tools, browsers, or computers.</title></text>
+<rect x="277" y="712" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — tool-computer-use — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="712" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — tool-computer-use — Independent observations: 0 publications</title></rect>
+<rect x="401" y="712" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.49"><title>2024 — tool-computer-use — Frontier-lab claims: 3 publications</title></rect>
+<text x="430.0" y="726" text-anchor="middle" font-size="10" fill="#0f172a">3</text>
+<rect x="463" y="712" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — tool-computer-use — Independent observations: 0 publications</title></rect>
+<rect x="525" y="712" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.43"><title>2025 — tool-computer-use — Frontier-lab claims: 2 publications</title></rect>
+<text x="554.0" y="726" text-anchor="middle" font-size="10" fill="#0f172a">2</text>
+<rect x="587" y="712" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — tool-computer-use — Independent observations: 0 publications</title></rect>
+<rect x="649" y="712" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.80"><title>2026 — tool-computer-use — Frontier-lab claims: 11 publications</title></rect>
+<text x="678.0" y="726" text-anchor="middle" font-size="10" fill="#0f172a">11</text>
+<rect x="711" y="712" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.43"><title>2026 — tool-computer-use — Independent observations: 2 publications</title></rect>
+<text x="740.0" y="726" text-anchor="middle" font-size="10" fill="#0f172a">2</text>
+<text x="14" y="748" font-size="10" fill="#1e293b">bio-uplift-evals  ·  Biosecurity / control<title>Evaluations of whether model assistance increases access to or proficiency in biological tasks.</title></text>
+<rect x="277" y="734" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — bio-uplift-evals — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="734" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — bio-uplift-evals — Independent observations: 0 publications</title></rect>
+<rect x="401" y="734" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — bio-uplift-evals — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="734" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — bio-uplift-evals — Independent observations: 0 publications</title></rect>
+<rect x="525" y="734" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — bio-uplift-evals — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="734" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — bio-uplift-evals — Independent observations: 0 publications</title></rect>
+<rect x="649" y="734" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2026 — bio-uplift-evals — Frontier-lab claims: 0 publications</title></rect>
+<rect x="711" y="734" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2026 — bio-uplift-evals — Independent observations: 0 publications</title></rect>
+<text x="14" y="770" font-size="10" fill="#1e293b">model-safeguards-bio  ·  Biosecurity / con<title>Model-level mitigations intended to reduce assistance for biological misuse.</title></text>
+<rect x="277" y="756" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — model-safeguards-bio — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="756" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — model-safeguards-bio — Independent observations: 0 publications</title></rect>
+<rect x="401" y="756" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — model-safeguards-bio — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="756" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — model-safeguards-bio — Independent observations: 0 publications</title></rect>
+<rect x="525" y="756" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — model-safeguards-bio — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="756" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — model-safeguards-bio — Independent observations: 0 publications</title></rect>
+<rect x="649" y="756" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.34"><title>2026 — model-safeguards-bio — Frontier-lab claims: 1 publications</title></rect>
+<text x="678.0" y="770" text-anchor="middle" font-size="10" fill="#0f172a">1</text>
+<rect x="711" y="756" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2026 — model-safeguards-bio — Independent observations: 0 publications</title></rect>
+<text x="14" y="792" font-size="10" fill="#1e293b">pathogen-surveillance  ·  Biosecurity / co<title>Monitoring and detection systems for pathogen-related risks and unusual activity.</title></text>
+<rect x="277" y="778" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — pathogen-surveillance — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="778" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — pathogen-surveillance — Independent observations: 0 publications</title></rect>
+<rect x="401" y="778" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — pathogen-surveillance — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="778" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — pathogen-surveillance — Independent observations: 0 publications</title></rect>
+<rect x="525" y="778" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — pathogen-surveillance — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="778" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — pathogen-surveillance — Independent observations: 0 publications</title></rect>
+<rect x="649" y="778" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2026 — pathogen-surveillance — Frontier-lab claims: 0 publications</title></rect>
+<rect x="711" y="778" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2026 — pathogen-surveillance — Independent observations: 0 publications</title></rect>
+<text x="14" y="814" font-size="10" fill="#1e293b">synthesis-screening  ·  Biosecurity / cont<title>Screening and controls for ordering or synthesizing biological materials.</title></text>
+<rect x="277" y="800" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — synthesis-screening — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="800" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — synthesis-screening — Independent observations: 0 publications</title></rect>
+<rect x="401" y="800" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — synthesis-screening — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="800" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — synthesis-screening — Independent observations: 0 publications</title></rect>
+<rect x="525" y="800" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — synthesis-screening — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="800" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — synthesis-screening — Independent observations: 0 publications</title></rect>
+<rect x="649" y="800" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.49"><title>2026 — synthesis-screening — Frontier-lab claims: 3 publications</title></rect>
+<text x="678.0" y="814" text-anchor="middle" font-size="10" fill="#0f172a">3</text>
+<rect x="711" y="800" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2026 — synthesis-screening — Independent observations: 0 publications</title></rect>
+<text x="14" y="836" font-size="10" fill="#1e293b">capability-elicitation  ·  Evals &amp; benchma<title>Methods for eliciting a model&#x27;s capabilities so evaluations do not mistake hidden capability for absence.</title></text>
+<rect x="277" y="822" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — capability-elicitation — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="822" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — capability-elicitation — Independent observations: 0 publications</title></rect>
+<rect x="401" y="822" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — capability-elicitation — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="822" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — capability-elicitation — Independent observations: 0 publications</title></rect>
+<rect x="525" y="822" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.43"><title>2025 — capability-elicitation — Frontier-lab claims: 2 publications</title></rect>
+<text x="554.0" y="836" text-anchor="middle" font-size="10" fill="#0f172a">2</text>
+<rect x="587" y="822" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.34"><title>2025 — capability-elicitation — Independent observations: 1 publications</title></rect>
+<text x="616.0" y="836" text-anchor="middle" font-size="10" fill="#0f172a">1</text>
+<rect x="649" y="822" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.34"><title>2026 — capability-elicitation — Frontier-lab claims: 1 publications</title></rect>
+<text x="678.0" y="836" text-anchor="middle" font-size="10" fill="#0f172a">1</text>
+<rect x="711" y="822" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.49"><title>2026 — capability-elicitation — Independent observations: 3 publications</title></rect>
+<text x="740.0" y="836" text-anchor="middle" font-size="10" fill="#0f172a">3</text>
+<text x="14" y="858" font-size="10" fill="#1e293b">dangerous-capability-evals  ·  Evals &amp; ben<title>Evaluations designed to measure capabilities that could enable severe harm.</title></text>
+<rect x="277" y="844" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — dangerous-capability-evals — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="844" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — dangerous-capability-evals — Independent observations: 0 publications</title></rect>
+<rect x="401" y="844" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — dangerous-capability-evals — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="844" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — dangerous-capability-evals — Independent observations: 0 publications</title></rect>
+<rect x="525" y="844" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — dangerous-capability-evals — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="844" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — dangerous-capability-evals — Independent observations: 0 publications</title></rect>
+<rect x="649" y="844" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2026 — dangerous-capability-evals — Frontier-lab claims: 0 publications</title></rect>
+<rect x="711" y="844" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2026 — dangerous-capability-evals — Independent observations: 0 publications</title></rect>
+<text x="14" y="880" font-size="10" fill="#1e293b">eval-infrastructure  ·  Evals &amp; benchmarks<title>Infrastructure, tooling, and operational practices for reliable safety evaluations.</title></text>
+<rect x="277" y="866" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — eval-infrastructure — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="866" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — eval-infrastructure — Independent observations: 0 publications</title></rect>
+<rect x="401" y="866" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — eval-infrastructure — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="866" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — eval-infrastructure — Independent observations: 0 publications</title></rect>
+<rect x="525" y="866" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — eval-infrastructure — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="866" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — eval-infrastructure — Independent observations: 0 publications</title></rect>
+<rect x="649" y="866" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.54"><title>2026 — eval-infrastructure — Frontier-lab claims: 4 publications</title></rect>
+<text x="678.0" y="880" text-anchor="middle" font-size="10" fill="#0f172a">4</text>
+<rect x="711" y="866" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.43"><title>2026 — eval-infrastructure — Independent observations: 2 publications</title></rect>
+<text x="740.0" y="880" text-anchor="middle" font-size="10" fill="#0f172a">2</text>
+<text x="14" y="902" font-size="10" fill="#1e293b">human-uplift  ·  Evals &amp; benchmarks / cont<title>Measuring whether and how much model assistance increases human performance on risky tasks.</title></text>
+<rect x="277" y="888" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — human-uplift — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="888" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — human-uplift — Independent observations: 0 publications</title></rect>
+<rect x="401" y="888" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.43"><title>2024 — human-uplift — Frontier-lab claims: 2 publications</title></rect>
+<text x="430.0" y="902" text-anchor="middle" font-size="10" fill="#0f172a">2</text>
+<rect x="463" y="888" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — human-uplift — Independent observations: 0 publications</title></rect>
+<rect x="525" y="888" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — human-uplift — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="888" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — human-uplift — Independent observations: 0 publications</title></rect>
+<rect x="649" y="888" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.34"><title>2026 — human-uplift — Frontier-lab claims: 1 publications</title></rect>
+<text x="678.0" y="902" text-anchor="middle" font-size="10" fill="#0f172a">1</text>
+<rect x="711" y="888" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2026 — human-uplift — Independent observations: 0 publications</title></rect>
+<text x="14" y="924" font-size="10" fill="#1e293b">compute-governance  ·  Governance &amp; policy<title>Governance measures concerning compute access, tracking, reporting, or thresholds.</title></text>
+<rect x="277" y="910" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — compute-governance — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="910" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — compute-governance — Independent observations: 0 publications</title></rect>
+<rect x="401" y="910" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.34"><title>2024 — compute-governance — Frontier-lab claims: 1 publications</title></rect>
+<text x="430.0" y="924" text-anchor="middle" font-size="10" fill="#0f172a">1</text>
+<rect x="463" y="910" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — compute-governance — Independent observations: 0 publications</title></rect>
+<rect x="525" y="910" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — compute-governance — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="910" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.34"><title>2025 — compute-governance — Independent observations: 1 publications</title></rect>
+<text x="616.0" y="924" text-anchor="middle" font-size="10" fill="#0f172a">1</text>
+<rect x="649" y="910" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2026 — compute-governance — Frontier-lab claims: 0 publications</title></rect>
+<rect x="711" y="910" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2026 — compute-governance — Independent observations: 0 publications</title></rect>
+<text x="14" y="946" font-size="10" fill="#1e293b">incident-reporting  ·  Governance &amp; policy<title>Processes and obligations for reporting AI safety incidents and near misses.</title></text>
+<rect x="277" y="932" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — incident-reporting — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="932" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — incident-reporting — Independent observations: 0 publications</title></rect>
+<rect x="401" y="932" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — incident-reporting — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="932" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — incident-reporting — Independent observations: 0 publications</title></rect>
+<rect x="525" y="932" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.43"><title>2025 — incident-reporting — Frontier-lab claims: 2 publications</title></rect>
+<text x="554.0" y="946" text-anchor="middle" font-size="10" fill="#0f172a">2</text>
+<rect x="587" y="932" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — incident-reporting — Independent observations: 0 publications</title></rect>
+<rect x="649" y="932" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2026 — incident-reporting — Frontier-lab claims: 0 publications</title></rect>
+<rect x="711" y="932" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.34"><title>2026 — incident-reporting — Independent observations: 1 publications</title></rect>
+<text x="740.0" y="946" text-anchor="middle" font-size="10" fill="#0f172a">1</text>
+<text x="14" y="968" font-size="10" fill="#1e293b">guardrails-filters  ·  Robustness &amp; advers<title>Runtime safeguards and filters intended to prevent unsafe inputs, outputs, or actions.</title></text>
+<rect x="277" y="954" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — guardrails-filters — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="954" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — guardrails-filters — Independent observations: 0 publications</title></rect>
+<rect x="401" y="954" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.49"><title>2024 — guardrails-filters — Frontier-lab claims: 3 publications</title></rect>
+<text x="430.0" y="968" text-anchor="middle" font-size="10" fill="#0f172a">3</text>
+<rect x="463" y="954" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — guardrails-filters — Independent observations: 0 publications</title></rect>
+<rect x="525" y="954" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — guardrails-filters — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="954" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — guardrails-filters — Independent observations: 0 publications</title></rect>
+<rect x="649" y="954" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.63"><title>2026 — guardrails-filters — Frontier-lab claims: 6 publications</title></rect>
+<text x="678.0" y="968" text-anchor="middle" font-size="10" fill="#0f172a">6</text>
+<rect x="711" y="954" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2026 — guardrails-filters — Independent observations: 0 publications</title></rect>
+<text x="14" y="990" font-size="10" fill="#1e293b">prompt-injection  ·  Robustness &amp; adversar<title>Attacks that use untrusted content to redirect a model or agent away from its intended instructions.</title></text>
+<rect x="277" y="976" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — prompt-injection — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="976" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — prompt-injection — Independent observations: 0 publications</title></rect>
+<rect x="401" y="976" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.34"><title>2024 — prompt-injection — Frontier-lab claims: 1 publications</title></rect>
+<text x="430.0" y="990" text-anchor="middle" font-size="10" fill="#0f172a">1</text>
+<rect x="463" y="976" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — prompt-injection — Independent observations: 0 publications</title></rect>
+<rect x="525" y="976" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — prompt-injection — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="976" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — prompt-injection — Independent observations: 0 publications</title></rect>
+<rect x="649" y="976" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.77"><title>2026 — prompt-injection — Frontier-lab claims: 10 publications</title></rect>
+<text x="678.0" y="990" text-anchor="middle" font-size="10" fill="#0f172a">10</text>
+<rect x="711" y="976" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.43"><title>2026 — prompt-injection — Independent observations: 2 publications</title></rect>
+<text x="740.0" y="990" text-anchor="middle" font-size="10" fill="#0f172a">2</text>
+<text x="14" y="1012" font-size="10" fill="#1e293b">infrastructure-hardening  ·  Security &amp; cy<title>Security controls that harden infrastructure used to train, evaluate, or serve models.</title></text>
+<rect x="277" y="998" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — infrastructure-hardening — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="998" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — infrastructure-hardening — Independent observations: 0 publications</title></rect>
+<rect x="401" y="998" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — infrastructure-hardening — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="998" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — infrastructure-hardening — Independent observations: 0 publications</title></rect>
+<rect x="525" y="998" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — infrastructure-hardening — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="998" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — infrastructure-hardening — Independent observations: 0 publications</title></rect>
+<rect x="649" y="998" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2026 — infrastructure-hardening — Frontier-lab claims: 0 publications</title></rect>
+<rect x="711" y="998" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2026 — infrastructure-hardening — Independent observations: 0 publications</title></rect>
+<text x="14" y="1034" font-size="10" fill="#1e293b">insider-threat  ·  Security &amp; cyber / cont<title>Risks from insiders misusing access to AI systems, infrastructure, or sensitive information.</title></text>
+<rect x="277" y="1020" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — insider-threat — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="1020" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — insider-threat — Independent observations: 0 publications</title></rect>
+<rect x="401" y="1020" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — insider-threat — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="1020" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — insider-threat — Independent observations: 0 publications</title></rect>
+<rect x="525" y="1020" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.43"><title>2025 — insider-threat — Frontier-lab claims: 2 publications</title></rect>
+<text x="554.0" y="1034" text-anchor="middle" font-size="10" fill="#0f172a">2</text>
+<rect x="587" y="1020" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.49"><title>2025 — insider-threat — Independent observations: 3 publications</title></rect>
+<text x="616.0" y="1034" text-anchor="middle" font-size="10" fill="#0f172a">3</text>
+<rect x="649" y="1020" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.34"><title>2026 — insider-threat — Frontier-lab claims: 1 publications</title></rect>
+<text x="678.0" y="1034" text-anchor="middle" font-size="10" fill="#0f172a">1</text>
+<rect x="711" y="1020" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2026 — insider-threat — Independent observations: 0 publications</title></rect>
+<text x="14" y="1056" font-size="10" fill="#1e293b">model-weight-security  ·  Security &amp; cyber<title>Protecting model weights and related artifacts from theft or unauthorized access.</title></text>
+<rect x="277" y="1042" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — model-weight-security — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="1042" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — model-weight-security — Independent observations: 0 publications</title></rect>
+<rect x="401" y="1042" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — model-weight-security — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="1042" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — model-weight-security — Independent observations: 0 publications</title></rect>
+<rect x="525" y="1042" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — model-weight-security — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="1042" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — model-weight-security — Independent observations: 0 publications</title></rect>
+<rect x="649" y="1042" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2026 — model-weight-security — Frontier-lab claims: 0 publications</title></rect>
+<rect x="711" y="1042" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.34"><title>2026 — model-weight-security — Independent observations: 1 publications</title></rect>
+<text x="740.0" y="1056" text-anchor="middle" font-size="10" fill="#0f172a">1</text>
+<text x="14" y="1078" font-size="10" fill="#1e293b">offensive-cyber-evals  ·  Security &amp; cyber<title>Evaluations of capabilities relevant to offensive cyber activity and associated safeguards.</title></text>
+<rect x="277" y="1064" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — offensive-cyber-evals — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="1064" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — offensive-cyber-evals — Independent observations: 0 publications</title></rect>
+<rect x="401" y="1064" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — offensive-cyber-evals — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="1064" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — offensive-cyber-evals — Independent observations: 0 publications</title></rect>
+<rect x="525" y="1064" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2025 — offensive-cyber-evals — Frontier-lab claims: 0 publications</title></rect>
+<rect x="587" y="1064" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — offensive-cyber-evals — Independent observations: 0 publications</title></rect>
+<rect x="649" y="1064" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.34"><title>2026 — offensive-cyber-evals — Frontier-lab claims: 1 publications</title></rect>
+<text x="678.0" y="1078" text-anchor="middle" font-size="10" fill="#0f172a">1</text>
+<rect x="711" y="1064" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.34"><title>2026 — offensive-cyber-evals — Independent observations: 1 publications</title></rect>
+<text x="740.0" y="1078" text-anchor="middle" font-size="10" fill="#0f172a">1</text>
+<text x="14" y="1100" font-size="10" fill="#1e293b">supply-chain  ·  Security &amp; cyber / contro<title>Security risks across the hardware, software, data, and service supply chain.</title></text>
+<rect x="277" y="1086" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2023 — supply-chain — Frontier-lab claims: 0 publications</title></rect>
+<rect x="339" y="1086" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2023 — supply-chain — Independent observations: 0 publications</title></rect>
+<rect x="401" y="1086" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2024 — supply-chain — Frontier-lab claims: 0 publications</title></rect>
+<rect x="463" y="1086" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2024 — supply-chain — Independent observations: 0 publications</title></rect>
+<rect x="525" y="1086" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.43"><title>2025 — supply-chain — Frontier-lab claims: 2 publications</title></rect>
+<text x="554.0" y="1100" text-anchor="middle" font-size="10" fill="#0f172a">2</text>
+<rect x="587" y="1086" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2025 — supply-chain — Independent observations: 0 publications</title></rect>
+<rect x="649" y="1086" width="58" height="20" rx="2" fill="#2563eb" fill-opacity="0.06"><title>2026 — supply-chain — Frontier-lab claims: 0 publications</title></rect>
+<rect x="711" y="1086" width="58" height="20" rx="2" fill="#dc2626" fill-opacity="0.06"><title>2026 — supply-chain — Independent observations: 0 publications</title></rect>
+</svg>

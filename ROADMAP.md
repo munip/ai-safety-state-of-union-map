@@ -71,11 +71,12 @@ The next planned phase is analysis and reporting, including filters, trends, and
 
 ### Phase 5 — Analysis and reporting
 
-**Status: Complete.** Added report filters for topic, evidence stream, source, model/version, and publication dates; publication-attention tables and monthly SVG charts; a separate five-point, reviewer-entered urgency assessment with cited evidence and uncertainty; and date-stamped report outputs with trend caveats and unresolved-candidate counts.
+**Status: Complete for the local, review-gated map.** Added report filters for topic, evidence stream, source, model/version, and publication dates; an annual all-topic attention heatmap split by evidence stream; year-by-year alignment/cross-cutting/control topic networks; and date-stamped reports. Network nodes use explicit urgency assessments for size, and progress is separately recorded. Dashed co-mention edges remain candidate associations; solid directed topic links require accepted evidence relationships. Human and LLM judge scores retain separate attribution; this release records LLM assessments but does not call providers.
 
-- Build filters and plots by topic, evidence stream, source, model/version, and time.
+- Build filters and plots by topic, evidence stream, source, model/version, and time. Keep every taxonomy topic visible over the annual timeline rather than restricting the map to the most-mentioned topics.
+- Draw alignment, control, and cross-cutting topics as linked nodes over time. Distinguish co-mention candidates from reviewed relationships and causal edges.
 - Show publication attention separately from assessed challenge severity and confidence.
-- Allow expert-reviewed, explicitly defined urgency/weight assessments with rationale, source links, and uncertainty; do not infer weight from mention counts.
+- Allow expert-reviewed or separately attributed LLM urgency and progress assessments with rationale, source links, uncertainty, confidence, provider/model identity, and an explicit state (`emerging`, `active`, `mitigation_underway`, `partially_resolved`, `resolved`, or `unassessed`). Never infer severity or resolution from mention counts.
 - Generate a dated report per run containing new/changed documents, reviewed findings, unresolved candidates, trend caveats, and direct citations.
 
 The next planned phase is operational reliability and source expansion, with scheduling gated on observability, retries, and review notifications.
@@ -91,6 +92,10 @@ The next planned phase is operational reliability and source expansion, with sch
 
 Daily discovery can be enabled using the documented Windows Task Scheduler setup after operators review source terms and runtime requirements. Failures are visible through `ai-safety-map health`, scan exit codes, and dated reports; pending review counts are emitted for local notification/logging.
 
+### Follow-up — Optional independent LLM judge
+
+Add a separate, explicitly invoked provider integration for scoring urgency and progress from compact summaries and accepted evidence excerpts only. Require provider/model attribution and confidence, retain each judge's assessment separately from human review, display disagreement, and never call a provider from scheduled scans or report generation.
+
 ## Data model (target)
 
 | Entity | Important fields |
@@ -101,7 +106,8 @@ Daily discovery can be enabled using the documented Windows Task Scheduler setup
 | Topic | stable id, parent, definition, aliases, taxonomy version |
 | Topic assessment | evidence statement, topic, reviewer, confidence, rationale |
 | Urgency assessment | topic, reviewer, time window, explicit rubric score, confidence, rationale, uncertainty, evidence links |
-| Relationship | source/target topics, relation type, direction, time/model scope, evidence span, confidence, review status |
+| Progress assessment | topic, assessor type, reviewer or LLM provider/model, period, explicit status, confidence, rationale, uncertainty, evidence links |
+| Relationship | source/target topics, relation type, direction, time/model scope, evidence span, confidence, review status; co-mentions stay candidate-only |
 | Run | source, start/end time, checkpoint, counts, errors, software/taxonomy versions |
 
 Weights should be assessments attached to a topic and time window, with a stated rubric and reviewer—not an intrinsic property of a mention. A null/unassessed value is preferable to a fabricated score.
@@ -110,7 +116,7 @@ Weights should be assessments attached to a topic and time window, with a stated
 
 - **Source changes or incomplete indexes:** use per-source adapters, checkpoints, and crawl-health reporting; do not silently treat an empty scan as no new research.
 - **False topic matches:** label keyword matches as candidates, include context, and require review for published findings.
-- **False trend or causal claims:** distinguish article volume, evidence, assessment, and causal relationships; show data gaps and uncertainty.
+- **False trend or causal claims:** distinguish article volume, evidence, assessment, and causal relationships; show data gaps and uncertainty. A drop in publication attention is not evidence that a challenge is solved.
 - **Version confusion:** track publication and update dates, document versions, model releases, and canonical links separately.
 - **Content rights and availability:** store metadata and minimal analytical excerpts; link to and respect the original publisher's policies.
 - **Credential leakage:** public repo excludes local environment files and databases; public ingestion does not require credentials.
@@ -120,4 +126,5 @@ Weights should be assessments attached to a topic and time window, with a stated
 - A clean install can scan configured indexes, persist idempotent article records, and generate a cited report.
 - Offline tests cover URL filtering, parsing, duplicate handling, taxonomy candidates, and report generation.
 - Every displayed topic is marked as a candidate or reviewed assessment, and every record has a source link.
+- Every taxonomy node is visible on the temporal topic map; node size and progress state are unassessed until an attributable, evidence-linked assessment exists.
 - A partial/failed source scan is surfaced as an error rather than reported as a successful empty result.

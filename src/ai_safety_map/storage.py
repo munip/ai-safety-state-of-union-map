@@ -179,6 +179,15 @@ CREATE TABLE IF NOT EXISTS topic_urgency_assessments (
     rationale TEXT NOT NULL,
     uncertainty TEXT NOT NULL,
     reviewer TEXT NOT NULL,
+    progress_status TEXT NOT NULL DEFAULT 'unassessed'
+        CHECK (progress_status IN (
+            'emerging', 'active', 'mitigation_underway',
+            'partially_resolved', 'resolved', 'unassessed'
+        )),
+    assessor_type TEXT NOT NULL DEFAULT 'human'
+        CHECK (assessor_type IN ('human', 'llm')),
+    judge_provider TEXT,
+    judge_model TEXT,
     reviewed_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     is_current INTEGER NOT NULL DEFAULT 1 CHECK (is_current IN (0, 1)),
     CHECK (period_start <= period_end),
@@ -305,6 +314,12 @@ def _migrate(connection: sqlite3.Connection) -> None:
             "removed_count": "INTEGER NOT NULL DEFAULT 0",
             "status": "TEXT NOT NULL DEFAULT 'success'",
             "error": "TEXT",
+        },
+        "topic_urgency_assessments": {
+            "progress_status": "TEXT NOT NULL DEFAULT 'unassessed'",
+            "assessor_type": "TEXT NOT NULL DEFAULT 'human'",
+            "judge_provider": "TEXT",
+            "judge_model": "TEXT",
         },
     }
     for table, columns in additions.items():

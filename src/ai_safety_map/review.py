@@ -52,6 +52,7 @@ def apply_review(
     taxonomy_version: str,
     new_topic_id: str | None = None,
     confidence: float | None = None,
+    evidence_statement_id: int | None = None,
 ) -> None:
     if decision not in REVIEW_DECISIONS:
         raise ValueError(f"Unknown review decision: {decision}")
@@ -85,19 +86,42 @@ def apply_review(
     ).fetchone()
     if article is None:
         raise ValueError(f"Article URL is not stored: {article_url}")
+    if evidence_statement_id is not None:
+        if decision not in {"accept", "classify", "reclassify"}:
+            raise ValueError("Only accepted topic reviews can cite an evidence statement.")
+        evidence = connection.execute(
+            """
+            SELECT 1 FROM evidence_statements
+            WHERE id = ? AND article_url = ?
+              AND review_status = 'accepted' AND is_current = 1
+            """,
+            (evidence_statement_id, article_url),
+        ).fetchone()
+        if evidence is None:
+            raise ValueError(
+                "A topic assessment can cite only an accepted, current evidence "
+                "statement from the same article."
+            )
     reviewed_hash = article[0]
     save_taxonomy(connection, taxonomy_version, taxonomy)
 
-    def save_assessment(assessment_topic_id: str, review_status: str, rationale: str) -> None:
+    def save_assessment(
+        assessment_topic_id: str,
+        review_status: str,
+        rationale: str,
+        cited_statement_id: int | None = None,
+    ) -> None:
         connection.execute(
             """
             INSERT INTO topic_assessments (
                 article_url, topic_id, taxonomy_version, review_status,
-                rationale, reviewer, confidence, reviewed_hash, reviewed_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                evidence_statement_id, rationale, reviewer, confidence,
+                reviewed_hash, reviewed_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(article_url, topic_id) DO UPDATE SET
                 taxonomy_version = excluded.taxonomy_version,
                 review_status = excluded.review_status,
+                evidence_statement_id = excluded.evidence_statement_id,
                 rationale = excluded.rationale,
                 reviewer = excluded.reviewer,
                 confidence = excluded.confidence,
@@ -109,6 +133,7 @@ def apply_review(
                 assessment_topic_id,
                 taxonomy_version,
                 review_status,
+                cited_statement_id,
                 rationale,
                 reviewer.strip(),
                 confidence,
@@ -148,7 +173,12 @@ def apply_review(
                  reviewed_hash, article_url, topic_id),
             )
             review_status = "accepted" if decision == "accept" else "rejected"
-            save_assessment(topic_id, review_status, summary.strip())
+            save_assessment(
+                topic_id,
+                review_status,
+                summary.strip(),
+                evidence_statement_id if decision == "accept" else None,
+            )
             connection.execute(
                 """
                 INSERT INTO review_events (
@@ -226,7 +256,12 @@ def apply_review(
                 reviewed_hash,
             ),
         )
-        save_assessment(chosen_topic_id, "accepted", summary.strip())
+        save_assessment(
+            chosen_topic_id,
+            "accepted",
+            summary.strip(),
+            evidence_statement_id,
+        )
         connection.execute(
             """
             INSERT INTO review_events (
