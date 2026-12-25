@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS taxonomy_topics (
     category TEXT NOT NULL,
     pillar TEXT NOT NULL CHECK (pillar IN ('alignment', 'control', 'both')),
     description TEXT NOT NULL DEFAULT '',
+    aliases_json TEXT NOT NULL DEFAULT '[]',
     keywords_json TEXT NOT NULL,
     reference_ids_json TEXT NOT NULL DEFAULT '[]',
     PRIMARY KEY (version, topic_id),
@@ -54,13 +55,20 @@ CREATE TABLE IF NOT EXISTS articles (
     evidence_stream TEXT NOT NULL CHECK (evidence_stream IN ('frontier_claim', 'independent_observation')),
     title TEXT NOT NULL,
     model_version TEXT,
+    model_version_source TEXT NOT NULL DEFAULT 'none',
     published_at TEXT,
+    date_source TEXT NOT NULL DEFAULT 'none',
+    date_quality TEXT NOT NULL DEFAULT 'none'
+        CHECK (date_quality IN ('high', 'medium', 'low', 'none')),
     updated_at TEXT,
     content_hash TEXT NOT NULL DEFAULT '',
     last_seen_at TEXT NOT NULL DEFAULT '',
     is_current INTEGER NOT NULL DEFAULT 1 CHECK (is_current IN (0, 1)),
     last_change TEXT NOT NULL DEFAULT 'new',
     summary TEXT NOT NULL,
+    listing_text TEXT,
+    listing_date_text TEXT,
+    listing_published_at TEXT,
     first_seen_at TEXT NOT NULL,
     retrieved_at TEXT NOT NULL
 );
@@ -150,6 +158,26 @@ CREATE TABLE IF NOT EXISTS evidence_statements (
 );
 CREATE INDEX IF NOT EXISTS idx_evidence_review_queue
     ON evidence_statements (review_status, is_current);
+CREATE TABLE IF NOT EXISTS passage_classifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    evidence_statement_id INTEGER NOT NULL REFERENCES evidence_statements(id),
+    taxonomy_version TEXT NOT NULL,
+    classifier_version TEXT NOT NULL,
+    source_hash TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'classified', 'failed')),
+    attempts INTEGER NOT NULL DEFAULT 0,
+    provider_model TEXT,
+    returned_model TEXT,
+    topics_json TEXT NOT NULL DEFAULT '[]',
+    novel_topics_json TEXT NOT NULL DEFAULT '[]',
+    last_error TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (evidence_statement_id, taxonomy_version, classifier_version)
+);
+CREATE INDEX IF NOT EXISTS idx_passage_classifications_status
+    ON passage_classifications (taxonomy_version, classifier_version, status, id);
 CREATE TABLE IF NOT EXISTS topic_assessments (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     article_url TEXT NOT NULL,
@@ -269,6 +297,134 @@ CREATE TABLE IF NOT EXISTS review_events (
     details_json TEXT NOT NULL DEFAULT '{}',
     occurred_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
+CREATE TABLE IF NOT EXISTS observations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    evidence_statement_id INTEGER NOT NULL REFERENCES evidence_statements(id),
+    article_url TEXT NOT NULL REFERENCES articles(url),
+    source_hash TEXT NOT NULL,
+    source_locator TEXT,
+    sub_area_id TEXT NOT NULL,
+    taxonomy_version TEXT NOT NULL,
+    rubric_version TEXT NOT NULL,
+    stream TEXT NOT NULL
+        CHECK (stream IN ('frontier_claim', 'independent_observation')),
+    attributed_to TEXT NOT NULL,
+    subject_model TEXT NOT NULL DEFAULT 'none',
+    published_at TEXT,
+    date_quality TEXT NOT NULL DEFAULT 'none'
+        CHECK (date_quality IN ('high', 'medium', 'low', 'none')),
+    challenge_level INTEGER CHECK (
+        challenge_level IS NULL OR challenge_level BETWEEN 0 AND 9
+    ),
+    evidence_stage TEXT,
+    severity TEXT,
+    prevalence TEXT,
+    mitigation TEXT,
+    mitigation_basis TEXT,
+    direction TEXT NOT NULL DEFAULT 'unknown'
+        CHECK (direction IN ('new', 'worse', 'same', 'better', 'unknown')),
+    summary TEXT NOT NULL,
+    quote TEXT,
+    confidence REAL CHECK (confidence IS NULL OR confidence BETWEEN 0 AND 1),
+    judge_agreement REAL NOT NULL CHECK (judge_agreement BETWEEN 0 AND 1),
+    needs_audit INTEGER NOT NULL DEFAULT 0 CHECK (needs_audit IN (0, 1)),
+    contested INTEGER NOT NULL DEFAULT 0 CHECK (contested IN (0, 1)),
+    prompt_version TEXT NOT NULL DEFAULT 'judge_v1',
+    example_set_version TEXT NOT NULL DEFAULT 'none',
+    review_status TEXT NOT NULL DEFAULT 'machine'
+        CHECK (review_status IN ('machine', 'audited_ok', 'audited_corrected', 'rejected')),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (
+        evidence_statement_id, sub_area_id, subject_model,
+        taxonomy_version, rubric_version
+    ),
+    FOREIGN KEY (taxonomy_version, sub_area_id)
+        REFERENCES taxonomy_topics(version, topic_id)
+);
+CREATE INDEX IF NOT EXISTS idx_observations_topic_time
+    ON observations (sub_area_id, published_at, stream);
+CREATE INDEX IF NOT EXISTS idx_observations_audit
+    ON observations (needs_audit, review_status, created_at);
+CREATE TABLE IF NOT EXISTS observation_judges (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    observation_id INTEGER NOT NULL REFERENCES observations(id) ON DELETE CASCADE,
+    provider_model TEXT NOT NULL,
+    returned_model TEXT NOT NULL,
+    vendor TEXT NOT NULL,
+    challenge_level INTEGER CHECK (
+        challenge_level IS NULL OR challenge_level BETWEEN 0 AND 9
+    ),
+    answer_json TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (observation_id, provider_model)
+);
+CREATE TABLE IF NOT EXISTS observation_reviews (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    observation_id INTEGER NOT NULL REFERENCES observations(id) ON DELETE CASCADE,
+    decision TEXT NOT NULL CHECK (decision IN ('accept', 'correct', 'reject')),
+    reviewer TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    before_json TEXT NOT NULL,
+    after_json TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_observation_reviews_history
+    ON observation_reviews (observation_id, id);
+CREATE TABLE IF NOT EXISTS observation_score_queue (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    evidence_statement_id INTEGER NOT NULL REFERENCES evidence_statements(id),
+    topic_id TEXT NOT NULL,
+    taxonomy_version TEXT NOT NULL,
+    rubric_version TEXT NOT NULL,
+    source_hash TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'scored', 'failed', 'skipped')),
+    attempts INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    last_attempt_at TEXT,
+    UNIQUE (
+        evidence_statement_id, topic_id, taxonomy_version, rubric_version
+    ),
+    FOREIGN KEY (taxonomy_version, topic_id)
+        REFERENCES taxonomy_topics(version, topic_id)
+);
+CREATE INDEX IF NOT EXISTS idx_observation_score_queue_status
+    ON observation_score_queue (status, id);
+CREATE TABLE IF NOT EXISTS judge_example_sets (
+    version INTEGER PRIMARY KEY CHECK (version > 0),
+    approved_by TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 0 CHECK (is_active IN (0, 1)),
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_judge_example_sets_single_active
+    ON judge_example_sets (is_active) WHERE is_active = 1;
+CREATE TABLE IF NOT EXISTS judge_examples (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    set_version INTEGER NOT NULL REFERENCES judge_example_sets(version),
+    observation_id INTEGER NOT NULL REFERENCES observations(id),
+    evidence_statement_id INTEGER NOT NULL REFERENCES evidence_statements(id),
+    source_hash TEXT NOT NULL,
+    source_url TEXT NOT NULL,
+    source_title TEXT NOT NULL,
+    topic_id TEXT NOT NULL,
+    stream TEXT NOT NULL
+        CHECK (stream IN ('frontier_claim', 'independent_observation')),
+    attributed_to TEXT NOT NULL,
+    subject_model TEXT NOT NULL,
+    passage TEXT NOT NULL,
+    expected_json TEXT NOT NULL,
+    challenge_level INTEGER CHECK (
+        challenge_level IS NULL OR challenge_level BETWEEN 0 AND 9
+    ),
+    approved_by TEXT NOT NULL,
+    approval_summary TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (set_version, observation_id)
+);
+CREATE INDEX IF NOT EXISTS idx_judge_examples_lookup
+    ON judge_examples (set_version, topic_id, stream);
 """
 
 
@@ -293,11 +449,17 @@ def _migrate(connection: sqlite3.Connection) -> None:
             "publisher": "TEXT NOT NULL DEFAULT ''",
             "document_type": "TEXT NOT NULL DEFAULT 'article'",
             "model_version": "TEXT",
+            "model_version_source": "TEXT NOT NULL DEFAULT 'none'",
+            "date_source": "TEXT NOT NULL DEFAULT 'none'",
+            "date_quality": "TEXT NOT NULL DEFAULT 'none'",
             "updated_at": "TEXT",
             "content_hash": "TEXT NOT NULL DEFAULT ''",
             "last_seen_at": "TEXT NOT NULL DEFAULT ''",
             "is_current": "INTEGER NOT NULL DEFAULT 1",
             "last_change": "TEXT NOT NULL DEFAULT 'unknown'",
+            "listing_text": "TEXT",
+            "listing_date_text": "TEXT",
+            "listing_published_at": "TEXT",
         },
         "topic_candidates": {
             "taxonomy_version": "TEXT NOT NULL DEFAULT '0.1.0'",
@@ -306,6 +468,9 @@ def _migrate(connection: sqlite3.Connection) -> None:
             "reviewed_at": "TEXT",
             "reviewed_hash": "TEXT",
             "is_current": "INTEGER NOT NULL DEFAULT 1",
+        },
+        "taxonomy_topics": {
+            "aliases_json": "TEXT NOT NULL DEFAULT '[]'",
         },
         "scan_runs": {
             "source_id": "TEXT",
@@ -321,6 +486,10 @@ def _migrate(connection: sqlite3.Connection) -> None:
             "judge_provider": "TEXT",
             "judge_model": "TEXT",
         },
+        "observations": {
+            "prompt_version": "TEXT NOT NULL DEFAULT 'judge_v1'",
+            "example_set_version": "TEXT NOT NULL DEFAULT 'none'",
+        },
     }
     for table, columns in additions.items():
         existing = {
@@ -334,6 +503,13 @@ def _migrate(connection: sqlite3.Connection) -> None:
     )
     connection.execute(
         "UPDATE articles SET publisher = organization WHERE publisher IS NULL OR publisher = ''"
+    )
+    connection.execute(
+        """
+        UPDATE articles
+        SET date_source = 'legacy', date_quality = 'low'
+        WHERE date_source = 'none' AND published_at IS NOT NULL
+        """
     )
     connection.execute(
         """
@@ -401,12 +577,13 @@ def save_taxonomy(
                 """
                 INSERT INTO taxonomy_topics (
                     version, topic_id, parent_id, category, pillar,
-                    description, keywords_json, reference_ids_json
-                ) VALUES (?, ?, NULL, ?, ?, ?, ?, ?)
+                    description, aliases_json, keywords_json, reference_ids_json
+                ) VALUES (?, ?, NULL, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(version, topic_id) DO UPDATE SET
                     category = excluded.category,
                     pillar = excluded.pillar,
                     description = excluded.description,
+                    aliases_json = excluded.aliases_json,
                     keywords_json = excluded.keywords_json,
                     reference_ids_json = excluded.reference_ids_json
                 """,
@@ -416,6 +593,7 @@ def save_taxonomy(
                     topic["category"],
                     topic["pillar"],
                     topic.get("description", ""),
+                    json.dumps(topic.get("aliases", []), sort_keys=True),
                     json.dumps(topic["keywords"], sort_keys=True),
                     json.dumps(topic.get("reference_ids", []), sort_keys=True),
                 ),
@@ -582,9 +760,13 @@ def save_records(
                 INSERT INTO articles (
                     url, canonical_url, source_id, source_name, organization, publisher,
                     document_type, evidence_stream, title, model_version, published_at,
-                    updated_at, content_hash, last_seen_at, is_current, last_change,
-                    summary, first_seen_at, retrieved_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)
+                    model_version_source,
+                    date_source, date_quality, updated_at, content_hash, last_seen_at,
+                    is_current, last_change,
+                    summary, listing_text, listing_date_text, listing_published_at,
+                    first_seen_at, retrieved_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1,
+                          ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(url) DO UPDATE SET
                     canonical_url=excluded.canonical_url,
                     source_id=excluded.source_id,
@@ -595,13 +777,19 @@ def save_records(
                     evidence_stream=excluded.evidence_stream,
                     title=excluded.title,
                     model_version=excluded.model_version,
+                    model_version_source=excluded.model_version_source,
                     published_at=excluded.published_at,
+                    date_source=excluded.date_source,
+                    date_quality=excluded.date_quality,
                     updated_at=excluded.updated_at,
                     content_hash=excluded.content_hash,
                     last_seen_at=excluded.last_seen_at,
                     is_current=1,
                     last_change=excluded.last_change,
                     summary=excluded.summary,
+                    listing_text=excluded.listing_text,
+                    listing_date_text=excluded.listing_date_text,
+                    listing_published_at=excluded.listing_published_at,
                     retrieved_at=excluded.retrieved_at
                 """,
                 (
@@ -616,11 +804,17 @@ def save_records(
                     article.title,
                     article.model_version,
                     article.published_at,
+                    article.model_version_source,
+                    article.date_source,
+                    article.date_quality,
                     article.updated_at,
                     article.content_hash,
                     article.retrieved_at,
                     change_type,
                     article.summary,
+                    article.listing_text,
+                    article.listing_date_text,
+                    article.listing_published_at,
                     article.retrieved_at,
                     article.retrieved_at,
                 ),

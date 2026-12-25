@@ -32,10 +32,12 @@ def render_report(
     articles = connection.execute(
         """
         SELECT url, canonical_url, publisher, document_type, evidence_stream, title,
-               model_version, published_at, updated_at, is_current, last_change
+               model_version, model_version_source, published_at, date_source, date_quality,
+               updated_at, is_current, last_change, listing_text,
+               listing_date_text
         FROM articles AS a
         WHERE """ + article_where + """
-        ORDER BY COALESCE(published_at, retrieved_at) DESC, title
+        ORDER BY published_at DESC, title
         """,
         article_parameters,
     ).fetchall()
@@ -83,7 +85,7 @@ def render_report(
         JOIN articles AS a ON a.url = tc.article_url
         WHERE tc.review_status = 'accepted' AND tc.is_current = 1
           AND {article_where}
-        ORDER BY COALESCE(a.published_at, a.retrieved_at) DESC, a.title, tc.topic_id
+        ORDER BY a.published_at DESC, a.title, tc.topic_id
         """,
         article_parameters,
     ).fetchall()
@@ -96,7 +98,7 @@ def render_report(
         JOIN articles AS a ON a.url = es.article_url
         WHERE es.review_status = 'accepted' AND es.is_current = 1
           AND {article_where}
-        ORDER BY COALESCE(a.published_at, a.retrieved_at) DESC, es.id
+        ORDER BY a.published_at DESC, es.id
         """,
         article_parameters,
     ).fetchall()
@@ -505,9 +507,11 @@ def render_report(
     }
     for (
         url, canonical, publisher, document_type, stream, title, model_version,
-        published, updated, is_current, last_change
+        model_version_source,
+        published, date_source, date_quality, updated, is_current, last_change,
+        listing_text, listing_date_text
     ) in articles:
-        published_date = (published or "date unknown")[:10]
+        published_date = published[:10] if published else "date unknown"
         lines.extend(
             [
                 f"### [{title}]({canonical or url})",
@@ -516,12 +520,30 @@ def render_report(
                 f"- Index status: {'current' if is_current else 'removed'}",
                 f"- Last scan status: {last_change}",
                 f"- Published: {published_date}",
+                f"- Date provenance: {date_source} ({date_quality} quality)",
             ]
         )
         if updated:
             lines.append(f"- Updated: {updated[:10]}")
         if model_version:
             lines.append(f"- Model/system version: {model_version}")
+            source_labels = {
+                "source_config": "source configuration",
+                "card_title": "system-card title",
+                "card_url_alias": "curated card URL mapping",
+            }
+            identity_source = source_labels.get(model_version_source)
+            if identity_source:
+                lines.append(f"- Model identity provenance: {identity_source}")
+        if listing_date_text and not published:
+            lines.append(
+                f"- Listing date text: {listing_date_text} (no exact publication day)"
+            )
+        if listing_text:
+            blurb = listing_text[:300].strip()
+            if len(listing_text) > 300:
+                blurb += "..."
+            lines.append(f"- Listing text: {blurb}")
         lines.append("")
     return "\n".join(lines).rstrip() + "\n"
 

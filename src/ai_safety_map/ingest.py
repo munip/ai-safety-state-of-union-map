@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from hashlib import sha256
 from html.parser import HTMLParser
@@ -19,7 +19,7 @@ from pypdf import PdfReader
 from pypdf.errors import PdfReadError
 
 
-MAX_PAGE_BYTES = 3_000_000
+MAX_PAGE_BYTES = 5_000_000
 MAX_PDF_BYTES = 50_000_000
 MAX_PDF_PAGES = 500
 MAX_FETCH_ATTEMPTS = 3
@@ -46,12 +46,26 @@ class Article:
     summary: str
     text: str
     retrieved_at: str
+    date_source: str = "none"
+    date_quality: str = "none"
+    listing_text: str | None = None
+    listing_date_text: str | None = None
+    listing_published_at: str | None = None
+    model_version_source: str = "none"
 
 
 @dataclass(frozen=True)
 class SourceScan:
     records: list[tuple[Article, list[dict[str, str | int]]]]
     complete_index: bool
+
+
+@dataclass(frozen=True)
+class DiscoveredArticleLink:
+    url: str
+    listing_text: str
+    listing_date_text: str | None
+    published_at: str | None
 
 
 class PageParser(HTMLParser):
@@ -62,12 +76,15 @@ class PageParser(HTMLParser):
         self.h1_parts: list[str] = []
         self.paragraphs: list[str] = []
         self.meta: dict[str, str] = {}
+        self.json_ld: list[str] = []
         self.canonical_link: str | None = None
         self._active: str | None = None
         self._parts: list[str] = []
         self._active_link: int | None = None
         self._link_parts: list[list[str]] = []
         self.next_page_links: list[str] = []
+        self._in_json_ld = False
+        self._json_ld_parts: list[str] = []
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attributes = {key.lower(): value for key, value in attrs if value is not None}
@@ -89,8 +106,13 @@ class PageParser(HTMLParser):
             self.canonical_link = attributes.get("href")
         elif tag == "time" and attributes.get("datetime"):
             self.meta.setdefault("time:datetime", attributes["datetime"])
+        elif tag == "script" and attributes.get("type", "").lower() == "application/ld+json":
+            self._in_json_ld = True
+            self._json_ld_parts = []
 
     def handle_data(self, data: str) -> None:
+        if self._in_json_ld:
+            self._json_ld_parts.append(data)
         if self._active:
             self._parts.append(data.strip())
         if self._active_link is not None:
@@ -102,6 +124,9 @@ class PageParser(HTMLParser):
             label = " ".join(part for part in self._link_parts[self._active_link] if part)
             self.links[self._active_link] = (href, label)
             self._active_link = None
+        elif tag == "script" and self._in_json_ld:
+            self.json_ld.append("".join(self._json_ld_parts))
+            self._in_json_ld = False
         elif tag == self._active and tag in {"title", "h1", "p"}:
             value = " ".join(part for part in self._parts if part).strip()
             if value:
@@ -165,6 +190,10 @@ def validate_sources(value: object) -> list[dict[str, Any]]:
             raise ValueError(
                 f"Source {source_id} listing URL host must match its configured host."
             )
+        if "upgrade_http_links" in source and not isinstance(
+            source["upgrade_http_links"], bool
+        ):
+            raise ValueError(f"Source {source_id} upgrade_http_links must be a boolean.")
         if not re.fullmatch(r"[A-Za-z0-9.-]+", host) or ".." in host:
             raise ValueError(f"Source {source_id} has an invalid host name.")
         allowed_hosts = source.get("allowed_hosts", [host])
@@ -194,10 +223,35 @@ def validate_sources(value: object) -> list[dict[str, Any]]:
         try:
             for pattern in patterns:
                 re.compile(pattern)
-            if source.get("link_text_pattern") is not None:
-                re.compile(source["link_text_pattern"])
+            for pattern_name in (
+                "link_text_pattern",
+                "link_text_exclude_pattern",
+            ):
+                if source.get(pattern_name) is not None:
+                    re.compile(source[pattern_name])
         except (TypeError, re.error) as error:
             raise ValueError(f"Source {source_id} contains an invalid regular expression.") from error
+        supplemental_urls = source.get("supplemental_urls", [])
+        if not isinstance(supplemental_urls, list) or any(
+            not isinstance(url, str) or not url.strip()
+            for url in supplemental_urls
+        ):
+            raise ValueError(f"Source {source_id} has invalid supplemental_urls.")
+        canonical_supplemental_urls = [
+            canonicalize(url) for url in supplemental_urls
+        ]
+        if len(canonical_supplemental_urls) != len(set(canonical_supplemental_urls)):
+            raise ValueError(f"Source {source_id} has duplicate supplemental URLs.")
+        for url in canonical_supplemental_urls:
+            parts = urlsplit(url)
+            if (
+                parts.hostname not in normalized_allowed_hosts
+                or not any(re.fullmatch(pattern, parts.path) for pattern in patterns)
+            ):
+                raise ValueError(
+                    f"Source {source_id} supplemental URL is outside its configured hosts or paths: {url}"
+                )
+        source["supplemental_urls"] = canonical_supplemental_urls
         for limit_name, default in (("max_articles", 12), ("max_index_pages", 20)):
             limit = source.get(limit_name, default)
             if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
@@ -436,6 +490,17 @@ def discover_article_urls(
     listing_html: str,
     base_url: str | None = None,
 ) -> list[str]:
+    return [
+        item.url
+        for item in discover_article_links(source, listing_html, base_url)
+    ]
+
+
+def discover_article_links(
+    source: dict[str, Any],
+    listing_html: str,
+    base_url: str | None = None,
+) -> list[DiscoveredArticleLink]:
     parser = PageParser()
     parser.feed(listing_html)
     listing_url = canonicalize(base_url or source["listing_url"])
@@ -444,21 +509,43 @@ def discover_article_urls(
     allowed_hosts = set(source.get("allowed_hosts", [source["host"]]))
     link_text_pattern = source.get("link_text_pattern")
     compiled_link_pattern = re.compile(link_text_pattern, re.IGNORECASE) if link_text_pattern else None
-    urls: list[str] = []
+    link_text_exclude_pattern = source.get("link_text_exclude_pattern")
+    compiled_link_exclude_pattern = (
+        re.compile(link_text_exclude_pattern, re.IGNORECASE)
+        if link_text_exclude_pattern
+        else None
+    )
+    links: list[DiscoveredArticleLink] = []
     seen: set[str] = set()
     for href, label in parser.links:
         parts = urlsplit(urljoin(listing_url, href))
+        if (
+            parts.scheme == "http"
+            and source.get("upgrade_http_links", False)
+            and parts.hostname in allowed_hosts
+        ):
+            parts = parts._replace(scheme="https")
         if parts.scheme != "https" or parts.hostname not in allowed_hosts:
             continue
         if not any(pattern.fullmatch(parts.path) for pattern in compiled_patterns):
             continue
         if compiled_link_pattern and not compiled_link_pattern.search(label):
             continue
+        if compiled_link_exclude_pattern and compiled_link_exclude_pattern.search(label):
+            continue
         absolute = canonicalize(urlunsplit((parts.scheme, parts.netloc, parts.path, parts.query, "")))
         if absolute not in seen:
             seen.add(absolute)
-            urls.append(absolute)
-    return urls
+            date_text, published_at = _listing_date(label)
+            links.append(
+                DiscoveredArticleLink(
+                    url=absolute,
+                    listing_text=label[:2_000],
+                    listing_date_text=date_text,
+                    published_at=published_at,
+                )
+            )
+    return links
 
 
 def discover_next_page_urls(
@@ -490,12 +577,188 @@ def _normalize_timestamp(value: str | None) -> str | None:
         return None
 
 
+def _published_date_from_url(url: str) -> str | None:
+    match = re.search(r"(?<!\d)(20\d{2})[-/](\d{1,2})[-/](\d{1,2})(?!\d)", url)
+    if not match:
+        return None
+    try:
+        return datetime(
+            int(match.group(1)), int(match.group(2)), int(match.group(3))
+        ).isoformat()
+    except ValueError:
+        return None
+
+
+def _published_date_from_text(text: str) -> str | None:
+    match = re.search(
+        r"\b(?:published|publication date|released)\s*(?:on)?\s*:?\s*"
+        r"([A-Za-z]{3,9}\s+\d{1,2}(?:st|nd|rd|th)?[,]?\s+\d{4}|"
+        r"\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}|"
+        r"\d{4}-\d{2}-\d{2})",
+        text,
+        re.IGNORECASE,
+    )
+    if not match:
+        return None
+    value = re.sub(r"(\d)(st|nd|rd|th)\b", r"\1", match.group(1), flags=re.I)
+    value = value.replace(",", "")
+    for format_string in ("%Y-%m-%d", "%B %d %Y", "%b %d %Y", "%d %B %Y", "%d %b %Y"):
+        try:
+            return datetime.strptime(value, format_string).isoformat()
+        except ValueError:
+            continue
+    return None
+
+
+def _parse_calendar_date(value: str) -> str | None:
+    normalized = re.sub(r"(\d)(st|nd|rd|th)\b", r"\1", value, flags=re.IGNORECASE)
+    normalized = normalized.replace(",", "")
+    for format_string in (
+        "%Y-%m-%d",
+        "%B %d %Y",
+        "%b %d %Y",
+        "%d %B %Y",
+        "%d %b %Y",
+    ):
+        try:
+            return datetime.strptime(normalized, format_string).isoformat()
+        except ValueError:
+            continue
+    return None
+
+
+def _listing_date(text: str) -> tuple[str | None, str | None]:
+    date_pattern = re.compile(
+        r"(?<!\w)(?:"
+        r"\d{4}-\d{2}-\d{2}|"
+        r"[A-Za-z]{3,9}\s+\d{1,2}(?:st|nd|rd|th)?[,]?\s+\d{4}|"
+        r"\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4}|"
+        r"[A-Za-z]{3,9}\s+\d{4}"
+        r")(?!\w)",
+        re.IGNORECASE,
+    )
+    month_year: str | None = None
+    for match in date_pattern.finditer(text):
+        date_text = match.group(0).strip()
+        published_at = _parse_calendar_date(date_text)
+        if published_at:
+            return date_text, published_at
+        if month_year is None:
+            month_year = date_text
+    return month_year, None
+
+
+def _published_date_from_json_ld(scripts: list[str]) -> str | None:
+    def find_date(value: object) -> str | None:
+        if isinstance(value, dict):
+            for key in ("datePublished", "dateCreated"):
+                candidate = value.get(key)
+                if isinstance(candidate, str) and (normalized := _normalize_timestamp(candidate)):
+                    return normalized
+            for nested in value.values():
+                if result := find_date(nested):
+                    return result
+        elif isinstance(value, list):
+            for nested in value:
+                if result := find_date(nested):
+                    return result
+        return None
+
+    for script in scripts:
+        try:
+            data = json.loads(script)
+        except json.JSONDecodeError:
+            continue
+        if published := find_date(data):
+            return published
+    return None
+
+
+_MODEL_CARD_URL_ALIASES = {
+    "/9ff93dfa8f445c932415d335c88852ef47f1201e.pdf": "Claude 3.7 Sonnet",
+    "/c7822cdc35ad788ec87e14b3a9d45010f1f86c38.pdf": (
+        "Claude 3.5 Haiku; Claude 3.5 Sonnet"
+    ),
+    "/fed9cc193a14b84131812372d8d5857f8f304c52.pdf": "Claude 3.5 Sonnet",
+    "/c6a80a657af445f40e31afac050f3bf76d3b1404.pdf": "Claude 3",
+    "/bd2a28d2535bfb0494cc8e2a3bf135d2e7523226.pdf": "Claude 2",
+    "/f2986af8d052f26236f6251da62d16172cfabd6e.pdf": "Claude 3.0 Opus",
+}
+
+
+def _model_version_for_article(
+    source: dict[str, Any],
+    document_type: str,
+    title: str,
+    url: str,
+) -> tuple[str | None, str]:
+    configured = source.get("model_version")
+    if isinstance(configured, str) and configured.strip():
+        return configured.strip(), "source_config"
+    if document_type != "model_system_card":
+        return None, "none"
+
+    path = urlsplit(url).path.casefold()
+    url_alias = _MODEL_CARD_URL_ALIASES.get(path)
+    if url_alias:
+        return url_alias, "card_url_alias"
+
+    normalized_title = re.sub(r"[‐‑‒–—]", "-", title)
+    identities: list[str] = []
+    for family, version in re.findall(
+        r"\b(?:Claude\s+)?(Opus|Sonnet|Haiku|Mythos|Fable)\s+(\d+(?:\.\d+)?)\b",
+        normalized_title,
+        re.IGNORECASE,
+    ):
+        identity = f"Claude {family.title()} {version}"
+        if identity not in identities:
+            identities.append(identity)
+    for identity in re.findall(
+        r"\bClaude\s+Mythos\s+Preview\b|\bClaude\s+\d+(?:\.\d+)?\b",
+        normalized_title,
+        re.IGNORECASE,
+    ):
+        normalized_identity = re.sub(r"\s+", " ", identity.strip())
+        if normalized_identity.casefold() not in {
+            item.casefold() for item in identities
+        }:
+            identities.append(normalized_identity)
+    for identity in re.findall(
+        r"\bGPT-(?:Live-\d+(?:\.\d+)?|Ada|\d+(?:\.\d+)?o?(?:\s+(?:Astra|Cyber|Codex(?:\s+Max)?|Instant|Thinking))?)\b",
+        normalized_title,
+        re.IGNORECASE,
+    ):
+        normalized_identity = re.sub(r"(?i)^gpt", "GPT", identity)
+        normalized_identity = re.sub(
+            r"(?i)\b(live|ada|astra|cyber|codex)\b",
+            lambda match: match.group(0).title(),
+            normalized_identity,
+        )
+        if normalized_identity.casefold() not in {
+            item.casefold() for item in identities
+        }:
+            identities.append(normalized_identity)
+    for family in re.findall(r"\bo[134](?:-mini)?\b", normalized_title, re.IGNORECASE):
+        identity = f"OpenAI {family.lower()}"
+        if identity.casefold() not in {item.casefold() for item in identities}:
+            identities.append(identity)
+    for identity in re.findall(r"\bSora(?:\s+2)?\b", normalized_title, re.IGNORECASE):
+        normalized_identity = identity.title()
+        if normalized_identity.casefold() not in {
+            item.casefold() for item in identities
+        }:
+            identities.append(normalized_identity)
+    if identities:
+        return "; ".join(identities), "card_title"
+    return None, "none"
+
+
 def parse_article(source: dict[str, Any], url: str, html: str) -> Article:
     parser = PageParser()
     parser.feed(html)
     title = parser.h1_parts[0] if parser.h1_parts else (parser.title_parts[0] if parser.title_parts else "")
     summary = parser.meta.get("description") or parser.meta.get("og:description") or ""
-    published = _normalize_timestamp(
+    page_published = _normalize_timestamp(
         parser.meta.get("article:published_time")
         or parser.meta.get("datepublished")
         or parser.meta.get("og:published_time")
@@ -503,6 +766,20 @@ def parse_article(source: dict[str, Any], url: str, html: str) -> Article:
         or parser.meta.get("dc.date")
         or parser.meta.get("date")
         or parser.meta.get("time:datetime")
+    )
+    json_ld_published = _published_date_from_json_ld(parser.json_ld)
+    url_published = _published_date_from_url(url)
+    visible_published = _published_date_from_text("\n".join(parser.paragraphs))
+    published, date_source, date_quality = (
+        (url_published, "url", "medium")
+        if url_published
+        else (page_published, "page_metadata", "high")
+        if page_published
+        else (json_ld_published, "jsonld", "high")
+        if json_ld_published
+        else (visible_published, "page_text", "medium")
+        if visible_published
+        else (None, "none", "none")
     )
     updated = _normalize_timestamp(
         parser.meta.get("article:modified_time")
@@ -520,6 +797,13 @@ def parse_article(source: dict[str, Any], url: str, html: str) -> Article:
     text = "\n".join(parser.paragraphs)
     if not summary and parser.paragraphs:
         summary = parser.paragraphs[0][:500]
+    title = title or article_url
+    model_version, model_version_source = _model_version_for_article(
+        source,
+        source.get("document_type", "article"),
+        title,
+        article_url,
+    )
     return Article(
         source_id=source["id"],
         source_name=source["name"],
@@ -528,14 +812,17 @@ def parse_article(source: dict[str, Any], url: str, html: str) -> Article:
         document_type=source.get("document_type", "article"),
         url=article_url,
         canonical_url=canonical_url,
-        title=title or article_url,
+        title=title,
         published_at=published,
         updated_at=updated,
-        model_version=source.get("model_version"),
+        model_version=model_version,
         content_hash=sha256(html.encode("utf-8")).hexdigest(),
         summary=summary[:1000],
         text=text[:100_000],
         retrieved_at=datetime.now(timezone.utc).isoformat(),
+        date_source=date_source,
+        date_quality=date_quality,
+        model_version_source=model_version_source,
     )
 
 
@@ -559,8 +846,22 @@ def parse_pdf_article(source: dict[str, Any], url: str, content: bytes) -> Artic
     article_url = canonicalize(url)
     metadata = reader.metadata
     title = metadata.title if metadata and metadata.title else Path(urlsplit(article_url).path).stem
+    model_version, model_version_source = _model_version_for_article(
+        source,
+        source.get("document_type", "research_report"),
+        title,
+        article_url,
+    )
     created = metadata.creation_date if metadata else None
-    published = _normalize_timestamp(created.isoformat() if created else None)
+    url_published = _published_date_from_url(url)
+    pdf_published = _normalize_timestamp(created.isoformat() if created else None)
+    published, date_source, date_quality = (
+        (url_published, "url", "medium")
+        if url_published
+        else (pdf_published, "pdf_metadata", "low")
+        if pdf_published
+        else (None, "none", "none")
+    )
     return Article(
         source_id=source["id"],
         source_name=source["name"],
@@ -572,11 +873,14 @@ def parse_pdf_article(source: dict[str, Any], url: str, content: bytes) -> Artic
         title=title or article_url,
         published_at=published,
         updated_at=None,
-        model_version=source.get("model_version"),
+        model_version=model_version,
         content_hash=sha256(content).hexdigest(),
         summary=text[:500],
         text=text[:100_000],
         retrieved_at=datetime.now(timezone.utc).isoformat(),
+        date_source=date_source,
+        date_quality=date_quality,
+        model_version_source=model_version_source,
     )
 
 
@@ -640,6 +944,7 @@ def scan_source(
     seen_pages: set[str] = set()
     seen_articles: set[str] = set()
     article_urls: list[str] = []
+    listing_by_url: dict[str, DiscoveredArticleLink] = {}
     complete_index = True
     while pending_pages:
         if len(seen_pages) >= max_index_pages:
@@ -653,16 +958,50 @@ def scan_source(
             raise ValueError(f"Index page URL has no host: {page_url}")
         listing = _fetch_for_source(fetcher, page_url, page_host, allowed_hosts)
         seen_pages.add(page_url)
-        for url in discover_article_urls(source, listing, page_url):
-            if url not in seen_articles:
-                seen_articles.add(url)
-                article_urls.append(url)
+        for link in discover_article_links(source, listing, page_url):
+            if link.url not in seen_articles:
+                seen_articles.add(link.url)
+                article_urls.append(link.url)
+                listing_by_url[link.url] = link
+                continue
+            previous = listing_by_url[link.url]
+            selected_date = (
+                previous
+                if previous.published_at
+                else link
+                if link.published_at
+                else previous
+            )
+            listing_by_url[link.url] = DiscoveredArticleLink(
+                url=link.url,
+                listing_text=max(
+                    (previous.listing_text, link.listing_text), key=len
+                ),
+                listing_date_text=(
+                    selected_date.listing_date_text
+                    or previous.listing_date_text
+                    or link.listing_date_text
+                ),
+                published_at=previous.published_at or link.published_at,
+            )
         for next_page in discover_next_page_urls(source, listing, page_url):
             if next_page not in seen_pages and next_page not in pending_pages:
                 pending_pages.append(next_page)
         if len(article_urls) >= max_articles:
             complete_index = False
             break
+    for url in source.get("supplemental_urls", []):
+        if url not in seen_articles:
+            seen_articles.add(url)
+            article_urls.append(url)
+            listing_by_url[url] = DiscoveredArticleLink(
+                url=url,
+                listing_text="",
+                listing_date_text=None,
+                published_at=None,
+            )
+    if len(article_urls) > max_articles:
+        complete_index = False
     if pending_pages:
         complete_index = False
     article_urls = article_urls[:max_articles]
@@ -671,6 +1010,7 @@ def scan_source(
             f"No matching article links found for {source['name']}; check the index and path pattern."
         )
     for url in article_urls:
+        listing = listing_by_url[url]
         host = urlsplit(url).hostname
         if host is None:
             raise ValueError(f"Article URL has no host: {url}")
@@ -683,6 +1023,19 @@ def scan_source(
                 article = parse_pdf_article(source, url, content)
             else:
                 article = parse_article(source, url, content)
+        if article.published_at is None and listing.published_at is not None:
+            article = replace(
+                article,
+                published_at=listing.published_at,
+                date_source="listing_page",
+                date_quality="medium",
+            )
+        article = replace(
+            article,
+            listing_text=listing.listing_text or None,
+            listing_date_text=listing.listing_date_text,
+            listing_published_at=listing.published_at,
+        )
         candidates = find_topic_candidates(
             f"{article.title}\n{article.summary}\n{article.text}", taxonomy
         )

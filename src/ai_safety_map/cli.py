@@ -14,6 +14,13 @@ from ai_safety_map.analysis import (
     list_urgency_assessments,
     list_urgency_evidence,
 )
+from ai_safety_map.classification import (
+    classify_pending_passages,
+    evaluate_classifications,
+    list_classifications,
+    load_classification_gold_set,
+)
+from ai_safety_map.coverage import calculate_coverage, load_coverage_manifest
 from ai_safety_map.evidence import (
     STATEMENT_TYPES,
     apply_evidence_review,
@@ -22,9 +29,24 @@ from ai_safety_map.evidence import (
     list_evidence,
     save_statement_candidates,
 )
+from ai_safety_map.explorer import write_explorer
+from ai_safety_map.golden import evaluate_golden_set, load_golden_set
 from ai_safety_map.ingest import load_json, scan_source, validate_sources
+from ai_safety_map.llm import chat_completion, split_model_spec
+from ai_safety_map.observations import (
+    list_observation_reviews,
+    list_observations,
+    load_active_judge_examples,
+    observation_result_json,
+    promote_judge_example,
+    queue_new_candidate_scores,
+    review_observation,
+    score_pending_evidence,
+    score_evidence_statement,
+)
 from ai_safety_map.report import write_report
 from ai_safety_map.review import apply_review, list_reviews
+from ai_safety_map.scoring import build_judge_messages, parse_judge_response
 from ai_safety_map.relationships import (
     LINEAGE_TYPES,
     RELATIONSHIP_TYPES,
@@ -54,11 +76,191 @@ DEFAULT_SOURCES = Path("data/sources.json")
 DEFAULT_TAXONOMY = Path("data/taxonomy.json")
 DEFAULT_REPORT = Path("reports/latest.md")
 DEFAULT_EVALUATION_SET = Path("data/evidence-evaluation.json")
+DEFAULT_GOLDEN_SET = Path("data/golden-set.json")
+DEFAULT_EXPLORER = Path("reports/explorer.html")
+DEFAULT_COVERAGE_MANIFEST = Path("data/expected-documents.json")
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ai-safety-map")
     subparsers = parser.add_subparsers(dest="command", required=True)
+    judge = subparsers.add_parser(
+        "judge-passage",
+        help="Score one passage with two configured OpenAI-compatible model gateways",
+    )
+    judge.add_argument("--taxonomy", type=Path, default=DEFAULT_TAXONOMY)
+    judge.add_argument("--providers", type=Path, default=Path("data/llm-providers.json"))
+    judge.add_argument("--topic", required=True)
+    passage = judge.add_mutually_exclusive_group(required=True)
+    passage.add_argument("--passage")
+    passage.add_argument("--passage-file", type=Path)
+    judge.add_argument(
+        "--stream",
+        choices=["frontier_claim", "independent_observation"],
+        required=True,
+    )
+    judge.add_argument("--attributed-to", required=True)
+    judge.add_argument("--subject-model", default="none")
+    judge.add_argument(
+        "--judge",
+        action="append",
+        required=True,
+        help="Provider/model spec; provide exactly two from distinct configured gateways",
+    )
+    score = subparsers.add_parser(
+        "score-evidence",
+        help="Persist two validated open-weight judge results for an accepted statement",
+    )
+    score.add_argument("--database", type=Path, default=DEFAULT_DB)
+    score.add_argument("--taxonomy", type=Path, default=DEFAULT_TAXONOMY)
+    score.add_argument("--providers", type=Path, default=Path("data/llm-providers.json"))
+    score.add_argument("--id", type=int, required=True, help="Accepted evidence statement ID")
+    score.add_argument("--topic", required=True)
+    score.add_argument("--attributed-to")
+    score.add_argument("--subject-model")
+    score.add_argument(
+        "--judge",
+        action="append",
+        required=True,
+        help="Provider/model spec; provide exactly two from different open-weight vendors",
+    )
+    score.add_argument("--force", action="store_true", help="Rejudge a machine-only observation")
+    score_pending = subparsers.add_parser(
+        "score-pending",
+        help="Score a capped batch of new evidence candidates provisionally",
+    )
+    score_pending.add_argument("--database", type=Path, default=DEFAULT_DB)
+    score_pending.add_argument("--providers", type=Path, default=Path("data/llm-providers.json"))
+    score_pending.add_argument("--limit", type=int, default=10)
+    score_pending.add_argument("--retry-failed", action="store_true")
+    score_pending.add_argument(
+        "--judge",
+        action="append",
+        required=True,
+        help="Provider/model spec; provide exactly two from different open-weight vendors",
+    )
+    observation = subparsers.add_parser(
+        "observation",
+        help="Inspect and human-review persisted machine observations",
+    )
+    observation_commands = observation.add_subparsers(
+        dest="observation_command",
+        required=True,
+    )
+    observation_list = observation_commands.add_parser(
+        "list",
+        help="List observations for audit or inspect prior human decisions",
+    )
+    observation_list.add_argument("--database", type=Path, default=DEFAULT_DB)
+    observation_list.add_argument(
+        "--status",
+        choices=[
+            "needs-audit",
+            "provisional",
+            "machine",
+            "audited_ok",
+            "audited_corrected",
+            "rejected",
+            "all",
+        ],
+        default="needs-audit",
+    )
+    observation_list.add_argument("--limit", type=int, default=50)
+    observation_list.add_argument("--include-stale", action="store_true")
+    observation_review = observation_commands.add_parser(
+        "review",
+        help="Review judge scores without accepting the source evidence",
+    )
+    observation_review.add_argument("--database", type=Path, default=DEFAULT_DB)
+    observation_review.add_argument("--id", type=int, required=True)
+    observation_review.add_argument(
+        "--decision",
+        choices=["accept", "correct", "reject"],
+        required=True,
+    )
+    observation_review.add_argument("--reviewer", required=True)
+    observation_review.add_argument("--summary", required=True)
+    observation_review.add_argument("--evidence-stage")
+    observation_review.add_argument("--severity")
+    observation_review.add_argument("--prevalence")
+    observation_review.add_argument("--mitigation")
+    observation_review.add_argument("--mitigation-basis")
+    observation_review.add_argument("--direction")
+    observation_review.add_argument("--quote")
+    observation_history = observation_commands.add_parser(
+        "history",
+        help="Show the append-only human review history for an observation",
+    )
+    observation_history.add_argument("--database", type=Path, default=DEFAULT_DB)
+    observation_history.add_argument("--id", type=int, required=True)
+    observation_promote = observation_commands.add_parser(
+        "promote-example",
+        help="Approve a corrected accepted observation as a versioned judge example",
+    )
+    observation_promote.add_argument("--database", type=Path, default=DEFAULT_DB)
+    observation_promote.add_argument("--id", type=int, required=True)
+    observation_promote.add_argument("--reviewer", required=True)
+    observation_promote.add_argument("--summary", required=True)
+    golden = subparsers.add_parser(
+        "evaluate-golden",
+        help="Evaluate two open-weight judges against the human-labeled golden set",
+    )
+    golden.add_argument("--dataset", type=Path, default=DEFAULT_GOLDEN_SET)
+    golden.add_argument("--taxonomy", type=Path, default=DEFAULT_TAXONOMY)
+    golden.add_argument(
+        "--database",
+        type=Path,
+        help="Load the active reviewer-approved calibration examples from SQLite",
+    )
+    golden.add_argument("--providers", type=Path, default=Path("data/llm-providers.json"))
+    golden.add_argument(
+        "--judge",
+        action="append",
+        required=True,
+        help="Provide exactly two model specs from different open-weight vendors",
+    )
+    classify_pending = subparsers.add_parser(
+        "classify-pending",
+        help="Classify current evidence passages provisionally with an open-weight model",
+    )
+    classify_pending.add_argument("--database", type=Path, default=DEFAULT_DB)
+    classify_pending.add_argument("--taxonomy", type=Path, default=DEFAULT_TAXONOMY)
+    classify_pending.add_argument("--providers", type=Path, default=Path("data/llm-providers.json"))
+    classify_pending.add_argument("--model", required=True, help="Provider/model spec")
+    classify_pending.add_argument("--limit", type=int, default=10)
+    classify_pending.add_argument("--retry-failed", action="store_true")
+    classification_list = subparsers.add_parser(
+        "classification-list",
+        help="Inspect provisional passage labels, failures, and novel-topic suggestions",
+    )
+    classification_list.add_argument("--database", type=Path, default=DEFAULT_DB)
+    classification_list.add_argument("--taxonomy", type=Path, default=DEFAULT_TAXONOMY)
+    classification_list.add_argument(
+        "--status",
+        choices=["all", "pending", "classified", "failed"],
+        default="all",
+    )
+    classification_list.add_argument("--limit", type=int, default=50)
+    classification_list.add_argument("--novel-only", action="store_true")
+    classification_evaluation = subparsers.add_parser(
+        "evaluate-classification",
+        help="Measure stored passage labels against a human-labeled dataset",
+    )
+    classification_evaluation.add_argument(
+        "--dataset",
+        type=Path,
+        required=True,
+        help="JSON cases with evidence_statement_id and expected_topic_ids",
+    )
+    classification_evaluation.add_argument("--database", type=Path, default=DEFAULT_DB)
+    classification_evaluation.add_argument("--taxonomy", type=Path, default=DEFAULT_TAXONOMY)
+    explorer = subparsers.add_parser(
+        "explorer",
+        help="Export a local HTML visualization from persisted observations",
+    )
+    explorer.add_argument("--database", type=Path, default=DEFAULT_DB)
+    explorer.add_argument("--taxonomy", type=Path, default=DEFAULT_TAXONOMY)
+    explorer.add_argument("--output", type=Path, default=DEFAULT_EXPLORER)
     scan = subparsers.add_parser("scan", help="Fetch configured article indexes and store candidates")
     scan.add_argument("--database", type=Path, default=DEFAULT_DB)
     scan.add_argument("--sources", type=Path, default=DEFAULT_SOURCES)
@@ -70,6 +272,11 @@ def build_parser() -> argparse.ArgumentParser:
     validate.add_argument("--sources", type=Path, default=DEFAULT_SOURCES)
     health = subparsers.add_parser("health", help="Show the latest status of each configured source")
     health.add_argument("--database", type=Path, default=DEFAULT_DB)
+    health.add_argument(
+        "--coverage-manifest",
+        type=Path,
+        default=DEFAULT_COVERAGE_MANIFEST,
+    )
     report = subparsers.add_parser("report", help="Generate an offline Markdown report")
     report.add_argument("--database", type=Path, default=DEFAULT_DB)
     report.add_argument("--output", type=Path, default=DEFAULT_REPORT)
@@ -260,6 +467,263 @@ def main() -> int:
     parser = build_parser()
     args = parser.parse_args()
     try:
+        if args.command == "judge-passage":
+            if len(args.judge) != 2:
+                raise ValueError("Provide exactly two --judge model specs.")
+            judge_providers = [split_model_spec(spec)[0] for spec in args.judge]
+            if judge_providers[0] == judge_providers[1]:
+                raise ValueError("The two judges must use distinct configured gateways.")
+            passage_text = (
+                args.passage_file.read_text(encoding="utf-8")
+                if args.passage_file
+                else args.passage
+            )
+            if not passage_text or not passage_text.strip():
+                raise ValueError("The passage must not be empty.")
+            _, taxonomy = load_taxonomy(args.taxonomy)
+            topic = next((item for item in taxonomy if item["id"] == args.topic), None)
+            if topic is None:
+                raise ValueError(f"Unknown taxonomy topic: {args.topic}")
+            messages = build_judge_messages(
+                sub_area_id=args.topic,
+                definition=str(topic.get("description", "")),
+                stream=args.stream,
+                attributed_to=args.attributed_to,
+                subject_model=args.subject_model,
+                passage=passage_text,
+            )
+            judgments = []
+            for spec in args.judge:
+                content, returned_model = chat_completion(
+                    spec, messages, providers_path=args.providers
+                )
+                try:
+                    answer = parse_judge_response(
+                        content,
+                        sub_area_id=args.topic,
+                        passage=passage_text,
+                    )
+                except ValueError as initial_error:
+                    repair_messages = messages + [
+                        {"role": "assistant", "content": content},
+                        {
+                            "role": "user",
+                            "content": (
+                                "Your response failed validation: "
+                                f"{initial_error} Return one corrected JSON object "
+                                "that follows the original schema and uses a verbatim "
+                                "quote from the supplied passage."
+                            ),
+                        },
+                    ]
+                    content, returned_model = chat_completion(
+                        spec,
+                        repair_messages,
+                        providers_path=args.providers,
+                    )
+                    try:
+                        answer = parse_judge_response(
+                            content,
+                            sub_area_id=args.topic,
+                            passage=passage_text,
+                        )
+                    except ValueError as repair_error:
+                        raise ValueError(
+                            f"Judge {spec!r} returned invalid output after one repair attempt: "
+                            f"{repair_error}"
+                        ) from repair_error
+                answer_record = {
+                    "sub_area_id": answer.sub_area_id,
+                    "stream_hint": answer.stream_hint,
+                    "attributed_to": answer.attributed_to,
+                    "subject_model": answer.subject_model,
+                    "quote": answer.quote,
+                    "E": answer.evidence_stage,
+                    "S": answer.severity,
+                    "P": answer.prevalence,
+                    "M": answer.mitigation,
+                    "mitigation_basis": answer.mitigation_basis,
+                    "direction": answer.direction,
+                    "summary": answer.summary,
+                    "unsure": list(answer.unsure),
+                }
+                judgments.append(
+                    {
+                        "provider_model": spec,
+                        "returned_model": returned_model,
+                        "answer": answer_record,
+                        "challenge_level": answer.challenge_level,
+                    }
+                )
+            answer_a, answer_b = (item["answer"] for item in judgments)
+            compared_fields = ("E", "S", "P", "M")
+            agreement = sum(
+                answer_a[field] == answer_b[field] for field in compared_fields
+            ) / len(compared_fields)
+            scores = [item["challenge_level"] for item in judgments]
+            contested = (
+                scores[0] is not None
+                and scores[1] is not None
+                and abs(scores[0] - scores[1]) >= 3
+            )
+            print(
+                json.dumps(
+                    {
+                        "rubric_version": "cl_v1",
+                        "sub_area_id": args.topic,
+                        "judgments": judgments,
+                        "judge_agreement": agreement,
+                        "challenge_level": (
+                            scores[0]
+                            if agreement == 1 and scores[0] == scores[1]
+                            else None
+                        ),
+                        "contested": contested,
+                        "needs_audit": agreement < 1 or contested,
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
+            return 0
+        if args.command == "score-evidence":
+            taxonomy_version, taxonomy = load_taxonomy(args.taxonomy)
+            topic = next((item for item in taxonomy if item["id"] == args.topic), None)
+            if topic is None:
+                raise ValueError(f"Unknown taxonomy topic: {args.topic}")
+            taxonomy_document = load_json(args.taxonomy)
+            effective_date = (
+                taxonomy_document.get("effective_date")
+                if isinstance(taxonomy_document, dict)
+                else None
+            )
+            with connect(args.database) as connection:
+                save_taxonomy(connection, taxonomy_version, taxonomy, effective_date)
+                result = score_evidence_statement(
+                    connection,
+                    evidence_id=args.id,
+                    topic_id=args.topic,
+                    taxonomy_version=taxonomy_version,
+                    judge_specs=args.judge,
+                    providers_path=args.providers,
+                    attributed_to=args.attributed_to,
+                    subject_model=args.subject_model,
+                    force=args.force,
+                )
+            print(json.dumps(observation_result_json(result), indent=2))
+            return 0
+        if args.command == "score-pending":
+            with connect(args.database) as connection:
+                result = score_pending_evidence(
+                    connection,
+                    limit=args.limit,
+                    judge_specs=args.judge,
+                    providers_path=args.providers,
+                    retry_failed=args.retry_failed,
+                )
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 1 if result["failed"] else 0
+        if args.command == "classify-pending":
+            taxonomy_version, taxonomy = load_taxonomy(args.taxonomy)
+            taxonomy_document = load_json(args.taxonomy)
+            effective_date = (
+                taxonomy_document.get("effective_date")
+                if isinstance(taxonomy_document, dict)
+                else None
+            )
+            with connect(args.database) as connection:
+                save_taxonomy(connection, taxonomy_version, taxonomy, effective_date)
+                result = classify_pending_passages(
+                    connection,
+                    taxonomy_version=taxonomy_version,
+                    taxonomy=taxonomy,
+                    model_spec=args.model,
+                    providers_path=args.providers,
+                    limit=args.limit,
+                    retry_failed=args.retry_failed,
+                )
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 1 if result["failed"] else 0
+        if args.command == "classification-list":
+            taxonomy_version, _ = load_taxonomy(args.taxonomy)
+            with connect(args.database) as connection:
+                result = list_classifications(
+                    connection,
+                    taxonomy_version=taxonomy_version,
+                    status=args.status,
+                    limit=args.limit,
+                    novel_only=args.novel_only,
+                )
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0
+        if args.command == "evaluate-classification":
+            taxonomy_version, taxonomy = load_taxonomy(args.taxonomy)
+            taxonomy_ids = {str(topic["id"]) for topic in taxonomy}
+            cases = load_classification_gold_set(
+                args.dataset,
+                taxonomy_ids=taxonomy_ids,
+            )
+            with connect(args.database) as connection:
+                result = evaluate_classifications(
+                    connection,
+                    cases=cases,
+                    taxonomy_version=taxonomy_version,
+                    topic_ids=sorted(taxonomy_ids),
+                )
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0
+        if args.command == "observation":
+            with connect(args.database) as connection:
+                if args.observation_command == "list":
+                    result = list_observations(
+                        connection,
+                        status=args.status,
+                        limit=args.limit,
+                        include_stale=args.include_stale,
+                    )
+                elif args.observation_command == "history":
+                    result = list_observation_reviews(connection, args.id)
+                elif args.observation_command == "promote-example":
+                    result = promote_judge_example(
+                        connection,
+                        observation_id=args.id,
+                        reviewer=args.reviewer,
+                        summary=args.summary,
+                    )
+                else:
+                    result = review_observation(
+                        connection,
+                        observation_id=args.id,
+                        decision=args.decision,
+                        reviewer=args.reviewer,
+                        summary=args.summary,
+                        evidence_stage=args.evidence_stage,
+                        severity=args.severity,
+                        prevalence=args.prevalence,
+                        mitigation=args.mitigation,
+                        mitigation_basis=args.mitigation_basis,
+                        direction=args.direction,
+                        quote=args.quote,
+                    )
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0
+        if args.command == "explorer":
+            taxonomy_version, taxonomy = load_taxonomy(args.taxonomy)
+            taxonomy_document = load_json(args.taxonomy)
+            effective_date = (
+                taxonomy_document.get("effective_date")
+                if isinstance(taxonomy_document, dict)
+                else None
+            )
+            with connect(args.database) as connection:
+                save_taxonomy(connection, taxonomy_version, taxonomy, effective_date)
+                count = write_explorer(
+                    connection,
+                    args.output,
+                    taxonomy_version=taxonomy_version,
+                )
+            print(f"Wrote {count} observations to {args.output}.")
+            return 0
         if args.command == "scan":
             sources = validate_sources(load_json(args.sources))
             taxonomy_version, taxonomy = load_taxonomy(args.taxonomy)
@@ -274,6 +738,9 @@ def main() -> int:
             failed_sources: list[str] = []
             with connect(args.database) as connection:
                 save_taxonomy(connection, taxonomy_version, taxonomy, effective_date)
+                high_water_mark = connection.execute(
+                    "SELECT COALESCE(MAX(id), 0) FROM evidence_statements"
+                ).fetchone()[0]
                 for source in sources:
                     save_source_metadata(connection, source)
                     record_source_attempt(connection, source["id"])
@@ -302,6 +769,11 @@ def main() -> int:
                         print(f"Source {source['id']} failed: {error}", file=sys.stderr)
                         continue
                     record_source_success(connection, source["id"])
+                scoring_queue = queue_new_candidate_scores(
+                    connection,
+                    after_evidence_id=high_water_mark,
+                    taxonomy_version=taxonomy_version,
+                )
                 topic_reviews = connection.execute(
                     """
                     SELECT COUNT(*) FROM topic_candidates
@@ -323,16 +795,24 @@ def main() -> int:
                 f"Review queue: {topic_reviews} topic candidates and "
                 f"{evidence_reviews} evidence statements need attention."
             )
+            print(
+                f"Provisional scoring queue: {scoring_queue['queued']} new items; "
+                f"{scoring_queue['without_topic']} had no eligible topic match."
+            )
             return 1 if failed_sources else 0
         if args.command == "health":
+            coverage_manifest = load_coverage_manifest(args.coverage_manifest)
             with connect(args.database) as connection:
                 health_rows = list_source_health(connection)
+                coverage_results = calculate_coverage(connection, coverage_manifest)
+            unhealthy = not health_rows
             if not health_rows:
                 print("No sources are registered.")
             for row in health_rows:
                 source_id, name, status, attempted, succeeded, failures, error = row
                 status = status or "not scanned"
                 print(f"{source_id} - {name}: {status}")
+                unhealthy = unhealthy or status != "healthy"
                 if attempted:
                     print(f"  Last attempt: {attempted}")
                 if succeeded:
@@ -341,7 +821,23 @@ def main() -> int:
                     print(f"  Consecutive failures: {failures}")
                 if error:
                     print(f"  Last error: {error}")
-            return 0
+            for result in coverage_results:
+                percentage = result.coverage * 100
+                required = coverage_manifest.minimum_coverage * 100
+                result_status = "PASS" if result.passed else "FAIL"
+                print(
+                    f"Coverage {result.source_id}: {result.found}/{result.expected} "
+                    f"({percentage:.1f}%; required {required:.1f}%) - {result_status}"
+                )
+                if result.missing_urls:
+                    for url in result.missing_urls[:10]:
+                        print(f"  Missing expected document: {url}")
+                    if len(result.missing_urls) > 10:
+                        print(
+                            f"  ... and {len(result.missing_urls) - 10} more missing."
+                        )
+                unhealthy = unhealthy or not result.passed
+            return 1 if unhealthy else 0
         if args.command == "report":
             filters = ReportFilters(
                 topic=args.topic,
@@ -371,6 +867,36 @@ def main() -> int:
                 raise ValueError(f"Evaluation dataset must be a list: {args.dataset}")
             metrics = evaluate_dataset(dataset)
             print(json.dumps(metrics, sort_keys=True))
+            return 0
+        if args.command == "evaluate-golden":
+            cases = load_golden_set(args.dataset)
+            _, taxonomy = load_taxonomy(args.taxonomy)
+            calibration_examples = {}
+            example_set_version = "none"
+            if args.database:
+                with connect(args.database) as connection:
+                    for case in cases:
+                        version, examples = load_active_judge_examples(
+                            connection,
+                            topic_id=case.topic_id,
+                            stream=case.stream,
+                        )
+                        if example_set_version == "none":
+                            example_set_version = version
+                        elif version != example_set_version:
+                            raise ValueError(
+                                "The active calibration set changed during evaluation."
+                            )
+                        calibration_examples[(case.topic_id, case.stream)] = examples
+            result = evaluate_golden_set(
+                cases,
+                taxonomy=taxonomy,
+                judge_specs=args.judge,
+                providers_path=args.providers,
+                calibration_examples=calibration_examples,
+                example_set_version=example_set_version,
+            )
+            print(json.dumps(result, ensure_ascii=False, indent=2))
             return 0
         if args.command == "evidence":
             with connect(args.database) as connection:

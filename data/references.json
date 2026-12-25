@@ -8,6 +8,20 @@
       "relevance": "Starting map of technical and governance topic areas; taxonomy definitions and boundaries remain subject to review."
     },
     {
+      "id": "supplied-requirements",
+      "citation": "User-supplied AI Safety State-of-the-Union Map requirements, v2 (2026-12-24)",
+      "year": 2026,
+      "url": null,
+      "relevance": "Defines the intended sub-area scope and explicitly names collusion, swarm alignment, and other pilot topics."
+    },
+    {
+      "id": "supplied-gap-analysis",
+      "citation": "User-supplied AI Safety State-of-the-Union Map gap analysis (2026-12-24)",
+      "year": 2026,
+      "url": null,
+      "relevance": "Identifies missing pilot topics and lists source-document anchors for the planned literature review; it is a discovery aid, not primary evidence."
+    },
+    {
       "id": "ai-control",
       "citation": "Greenblatt et al. (2023), AI Control: Improving Safety Despite Intentional Subversion",
       "year": 2023,
@@ -27,6 +41,13 @@
       "year": 2019,
       "url": "https://arxiv.org/abs/1906.01820",
       "relevance": "Analyzes mesa-optimization, learned objectives, and questions about how learned optimizers may differ from training objectives."
+    },
+    {
+      "id": "anthropic-alignment-faking",
+      "citation": "Anthropic (2024), Alignment faking in large language models",
+      "year": 2024,
+      "url": "https://www.anthropic.com/research/alignment-faking",
+      "relevance": "Primary empirical study describing models that act aligned during training to avoid modification and the risks this poses for safety training."
     },
     {
       "id": "extreme-risk-evals",

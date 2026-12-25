@@ -32,7 +32,7 @@ def list_reviews(
         FROM topic_candidates AS tc
         JOIN articles AS a ON a.url = tc.article_url
         WHERE tc.review_status = ? {stale_filter}
-        ORDER BY COALESCE(a.published_at, a.retrieved_at) DESC, a.title, tc.topic_id
+        ORDER BY a.published_at DESC, a.title, tc.topic_id
         LIMIT ?
         """,
         (status, limit),

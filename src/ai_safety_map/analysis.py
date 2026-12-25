@@ -87,10 +87,7 @@ def article_filter_sql(
     if filters.model:
         predicates.append(f"{alias}.model_version = ?")
         parameters.append(filters.model)
-    date_expression = (
-        f"COALESCE(substr({alias}.published_at, 1, 10), "
-        f"substr({alias}.retrieved_at, 1, 10))"
-    )
+    date_expression = f"substr({alias}.published_at, 1, 10)"
     if filters.since:
         predicates.append(f"{date_expression} >= ?")
         parameters.append(filters.since)
@@ -108,7 +105,8 @@ def publication_analysis(
     where, parameters = article_filter_sql(filters)
     monthly = connection.execute(
         f"""
-        SELECT substr(COALESCE(a.published_at, a.retrieved_at), 1, 7) AS month,
+        SELECT CASE WHEN a.published_at IS NULL THEN 'undated'
+                    ELSE substr(a.published_at, 1, 7) END AS month,
                a.evidence_stream, COUNT(*)
         FROM articles AS a
         WHERE a.is_current = 1 AND {where}
@@ -179,9 +177,10 @@ def temporal_topic_analysis(
             row[0]
             for row in connection.execute(
                 f"""
-                SELECT DISTINCT substr(COALESCE(a.published_at, a.retrieved_at), 1, 4)
+                SELECT DISTINCT substr(a.published_at, 1, 4)
                 FROM articles AS a
                 WHERE a.is_current = 1 AND {where}
+                  AND a.published_at IS NOT NULL
                 ORDER BY 1
                 """,
                 parameters,
@@ -189,9 +188,20 @@ def temporal_topic_analysis(
             if row[0]
         }
     )
+    undated = connection.execute(
+        f"""
+        SELECT 1 FROM articles AS a
+        WHERE a.is_current = 1 AND a.published_at IS NULL AND {where}
+        LIMIT 1
+        """,
+        parameters,
+    ).fetchone()
+    if undated:
+        years.append("undated")
     activity = connection.execute(
         f"""
-        SELECT substr(COALESCE(a.published_at, a.retrieved_at), 1, 4) AS year,
+        SELECT CASE WHEN a.published_at IS NULL THEN 'undated'
+                    ELSE substr(a.published_at, 1, 4) END AS year,
                tc.topic_id, a.evidence_stream, COUNT(DISTINCT a.url)
         FROM topic_candidates AS tc
         JOIN articles AS a ON a.url = tc.article_url
@@ -211,7 +221,8 @@ def temporal_topic_analysis(
     ).fetchall()
     co_mentions = connection.execute(
         f"""
-        SELECT substr(COALESCE(a.published_at, a.retrieved_at), 1, 4) AS year,
+        SELECT CASE WHEN a.published_at IS NULL THEN 'undated'
+                    ELSE substr(a.published_at, 1, 4) END AS year,
                left_topic.topic_id, right_topic.topic_id,
                COUNT(DISTINCT a.url),
                json_group_array(DISTINCT a.canonical_url)
@@ -291,7 +302,7 @@ def temporal_topic_analysis(
         assessment_year = assessment[5][:4]
         if assessment_year and assessment_year not in years:
             years.append(assessment_year)
-    years.sort()
+    years.sort(key=lambda year: (year == "undated", year))
     return {
         "years": years,
         "topics": topic_rows,

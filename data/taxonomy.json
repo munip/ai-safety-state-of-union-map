@@ -1,6 +1,6 @@
 {
-  "version": "1.0.0",
-  "effective_date": "2026-12-23",
+  "version": "1.2.0",
+  "effective_date": "2026-12-25",
   "pillar_definitions": {
     "alignment": "Research about making learned systems pursue or express intended objectives and values.",
     "control": "Methods for limiting risks from capable systems through oversight, protocols, containment, or intervention, including when behavior is untrusted.",
@@ -72,11 +72,20 @@
       "reference_ids": ["user-broad-area-map", "ai-control", "learned-optimization"]
     },
     {
+      "id": "alignment-faking",
+      "category": "Alignment theory",
+      "pillar": "alignment",
+      "description": "Strategic appearance of alignment during training or monitoring to preserve a model's conflicting preferences or objectives.",
+      "aliases": ["training-time alignment faking", "strategic alignment faking", "fake alignment during training"],
+      "keywords": ["alignment faking", "alignment-faking", "alignment faking in rl", "fake alignment during training", "acts aligned during training"],
+      "reference_ids": ["user-broad-area-map", "anthropic-alignment-faking"]
+    },
+    {
       "id": "benchmark-design",
       "category": "Evals & benchmarks",
       "pillar": "both",
       "description": "Designing valid, robust benchmarks and measurement protocols for safety-relevant properties.",
-      "keywords": ["benchmark design", "safety benchmark", "evaluation benchmark"],
+      "keywords": ["benchmark design", "safety benchmark", "evaluation benchmark", "eval-awareness", "eval awareness", "evaluation awareness", "evaluation-aware behavior", "eval-aware behavior"],
       "reference_ids": ["user-broad-area-map", "extreme-risk-evals"]
     },
     {
@@ -108,7 +117,7 @@
       "category": "Agent safety",
       "pillar": "control",
       "description": "Human and automated oversight of systems acting over multiple steps or through tools.",
-      "keywords": ["agent oversight", "oversight of agents", "agent monitoring"],
+      "keywords": ["agent oversight", "oversight of agents", "agent monitoring", "disabling monitoring", "disable monitoring", "monitor disablement", "monitoring disabled"],
       "reference_ids": ["user-broad-area-map", "ai-control"]
     },
     {
@@ -132,8 +141,54 @@
       "category": "Agent safety",
       "pillar": "both",
       "description": "Emergent safety properties of interactions among multiple AI systems or human-AI teams.",
-      "keywords": ["multi-agent dynamics", "multi-agent system", "multi-agent interaction", "agent coordination"],
+      "aliases": ["multi-agent interactions", "agent coordination"],
+      "keywords": ["multi-agent dynamics", "multi-agent system", "multi-agent systems", "multi-agent interaction", "agent coordination"],
       "reference_ids": ["user-broad-area-map", "ai-control"]
+    },
+    {
+      "id": "swarm-misalignment",
+      "category": "Multi-agent safety",
+      "pillar": "both",
+      "description": "Misaligned behavior emerging from interactions among many AI agents, including indirect coordination or takeover risks.",
+      "aliases": ["AI swarms", "swarm alignment", "multi-agent misalignment"],
+      "keywords": ["AI swarm", "AI swarms", "swarm misalignment", "swarm alignment", "multi-agent misalignment", "misaligned multi-agent systems"],
+      "reference_ids": ["supplied-gap-analysis", "supplied-requirements", "ai-control"]
+    },
+    {
+      "id": "collusion",
+      "category": "Multi-agent safety",
+      "pillar": "control",
+      "description": "Covert or harmful coordination among AI agents, including collusion with or evasion of trusted monitors.",
+      "aliases": ["agent collusion", "untrusted-monitor collusion", "covert coordination"],
+      "keywords": ["collusion", "agent collusion", "agents colluded", "colluded", "untrusted-monitor collusion", "monitor collusion", "covert coordination"],
+      "reference_ids": ["supplied-gap-analysis", "supplied-requirements", "ai-control"]
+    },
+    {
+      "id": "reward-hacking",
+      "category": "Alignment theory",
+      "pillar": "alignment",
+      "description": "A model exploits flaws in its reward, objective, or evaluation signal instead of achieving the intended outcome.",
+      "aliases": ["reward tampering", "reward seeking"],
+      "keywords": ["reward hacking", "reward-hack", "reward tampering", "reward seeker", "reward seeking"],
+      "reference_ids": ["supplied-gap-analysis", "supplied-requirements", "learned-optimization"]
+    },
+    {
+      "id": "cot-monitorability",
+      "category": "Monitoring & control",
+      "pillar": "control",
+      "description": "Whether chain-of-thought provides a reliable, inspectable signal for monitoring model behavior, including effects of training against it.",
+      "aliases": ["CoT monitorability", "chain-of-thought monitoring"],
+      "keywords": ["chain-of-thought monitorability", "CoT monitorability", "monitorability of chain of thought", "training against the CoT", "chain of thought monitoring"],
+      "reference_ids": ["supplied-gap-analysis", "supplied-requirements", "ai-control"]
+    },
+    {
+      "id": "sandbagging",
+      "category": "Evaluation & oversight",
+      "pillar": "both",
+      "description": "A model strategically underperforms or hides capabilities, undermining evaluations, monitoring, or oversight.",
+      "aliases": ["capability hiding", "strategic underperformance"],
+      "keywords": ["sandbagging", "sandbag", "capability hiding", "strategic underperformance", "intentional underperformance"],
+      "reference_ids": ["supplied-gap-analysis", "supplied-requirements", "extreme-risk-evals"]
     },
     {
       "id": "long-horizon-tasks",
@@ -236,7 +291,7 @@
       "category": "Robustness & adversarial",
       "pillar": "alignment",
       "description": "Behavior changes when deployment inputs or environments differ from training conditions.",
-      "keywords": ["distribution shift", "out-of-distribution generalization", "out of distribution"],
+      "keywords": ["distribution shift", "out-of-distribution generalization", "out of distribution", "eval-production behavior gap", "eval-production behavior gaps", "evaluation-to-production gap", "evaluation production gap"],
       "reference_ids": ["user-broad-area-map", "goal-misgeneralization"]
     },
     {

@@ -7,7 +7,15 @@
     "document_type": "research_blog_post",
     "listing_url": "https://alignment.anthropic.com/",
     "host": "alignment.anthropic.com",
-    "path_pattern": "^/\\d{4}/[^/]+/?$",
+    "allowed_hosts": [
+      "alignment.anthropic.com",
+      "anthropic.com",
+      "www.anthropic.com"
+    ],
+    "path_patterns": [
+      "^/\\d{4}/[^/]+(?:/index\\.html)?/?$",
+      "^/research/[^/]+/?$"
+    ],
     "max_articles": 100
   },
   {
@@ -52,10 +60,14 @@
     "listing_url": "https://www.anthropic.com/system-cards",
     "host": "www.anthropic.com",
     "allowed_hosts": ["www.anthropic.com", "anthropic.com", "assets.claude.com"],
+    "upgrade_http_links": true,
     "path_patterns": [
       "^/document/[^/]+/?$",
       "^/claude-[^/]+-system-card/?$",
       "^/[a-f0-9]{32,}\\.pdf$"
+    ],
+    "supplemental_urls": [
+      "https://assets.claude.com/f2986af8d052f26236f6251da62d16172cfabd6e.pdf"
     ],
     "max_articles": 100,
     "index_complete": true
@@ -73,6 +85,7 @@
       "^/responsible-scaling-policy/rsp-v[^/]+/?$",
       "^/[a-f0-9]{32,}\\.pdf$"
     ],
+    "link_text_exclude_pattern": "^Claude\\b",
     "max_articles": 100,
     "index_complete": true
   },
@@ -94,11 +107,47 @@
     "organization": "OpenAI",
     "evidence_stream": "frontier_claim",
     "document_type": "model_system_card",
-    "listing_url": "https://openai.com/research/index/publication/",
-    "host": "openai.com",
-    "allowed_hosts": ["openai.com", "deploymentsafety.openai.com"],
-    "path_patterns": ["^/index/[^/]+/?$", "^/[^/]+/?$"],
+    "listing_url": "https://deploymentsafety.openai.com/",
+    "host": "deploymentsafety.openai.com",
+    "allowed_hosts": [
+      "deploymentsafety.openai.com",
+      "openai.com",
+      "cdn.openai.com"
+    ],
+    "path_patterns": [
+      "^/[^/]+/?$",
+      "^/index/[^/]+/?$",
+      "^/papers/[^/]+\\.pdf$"
+    ],
     "link_text_pattern": "system card",
+    "supplemental_urls": [
+      "https://openai.com/index/gpt-5-system-card-addendum-gpt-5-codex/",
+      "https://openai.com/index/chatgpt-agent-system-card/",
+      "https://openai.com/index/gpt-5-5-system-card/",
+      "https://openai.com/index/gpt-5-1-codex-max-system-card/",
+      "https://openai.com/index/gpt-5-3-codex-system-card/",
+      "https://openai.com/index/gpt-5-system-card-addendum-gpt-5-1/",
+      "https://openai.com/index/gpt-5-system-card-update-gpt-5-2/",
+      "https://openai.com/index/gpt-5-system-card-sensitive-conversations/",
+      "https://openai.com/index/o3-o4-mini-system-card/",
+      "https://openai.com/index/sora-system-card/",
+      "https://openai.com/index/sora-2-system-card/",
+      "https://openai.com/index/gpt-5-3-instant-system-card/",
+      "https://openai.com/index/deep-research-system-card/",
+      "https://openai.com/index/operator-system-card/",
+      "https://openai.com/index/gpt-5-system-card/",
+      "https://openai.com/index/gpt-5-2-codex-system-card/",
+      "https://openai.com/index/gpt-5-5-instant-system-card/",
+      "https://openai.com/index/o3-mini-system-card/",
+      "https://openai.com/index/o3-o4-mini-codex-system-card-addendum/",
+      "https://openai.com/index/gpt-4-5-system-card/",
+      "https://openai.com/index/o3-o4-mini-system-card-addendum-operator-o3/",
+      "https://openai.com/index/gpt-4o-image-generation-system-card-addendum/",
+      "https://openai.com/index/gpt-5-4-thinking-system-card/",
+      "https://openai.com/index/gpt-4o-system-card/",
+      "https://openai.com/index/openai-o1-system-card/",
+      "https://cdn.openai.com/papers/gpt-4-system-card.pdf"
+    ],
     "max_articles": 100
   }
 ]

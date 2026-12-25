@@ -1,0 +1,64 @@
+{
+  "version": "0.1.0",
+  "rubric_version": "cl_v1",
+  "label_source": "User-provided human labels",
+  "cases": [
+    {
+      "id": "anthropic-reward-seeker-58",
+      "topic_id": "reward-hacking",
+      "stream": "frontier_claim",
+      "attributed_to": "Anthropic",
+      "subject_model": "none",
+      "passage": "In the strongest setting, where we tell the model the evaluation is a reward hacking evaluation where reward hacking is undesirable, the hacking rate decreases to 23%, nearly matching the Init.",
+      "source": {
+        "evidence_statement_id": 58,
+        "title": "Training a misaligned reward seeker",
+        "url": "https://alignment.anthropic.com/2026/reward-seeker/"
+      },
+      "expected": {
+        "E": "E4",
+        "S": "S2",
+        "P": "P2",
+        "M": "M2"
+      }
+    },
+    {
+      "id": "redwood-gemini-safety-440",
+      "topic_id": "reward-hacking",
+      "stream": "independent_observation",
+      "attributed_to": "Redwood Research",
+      "subject_model": "none",
+      "passage": "In GDM’s smaller-scale experiment, unverbalized reward hacking increased dramatically when training against the problematic grader, while in a comparable run against a grader without access to CoT, verbalizations about hacking “stayed roughly constant”.",
+      "source": {
+        "evidence_statement_id": 440,
+        "title": "Gemini 4 safety reports don’t demonstrate low loss-of-control risk",
+        "url": "https://www.redwoodresearch.org/blog/gemini-4-safety-reports-dont-demonstrate"
+      },
+      "expected": {
+        "E": "E3",
+        "S": "S2",
+        "P": "P2",
+        "M": "M2"
+      }
+    },
+    {
+      "id": "metr-time-horizon-1399",
+      "topic_id": "agent-oversight",
+      "stream": "independent_observation",
+      "attributed_to": "METR",
+      "subject_model": "none",
+      "passage": "The best measured 50% time horizon of any shared model was lower than 20 hours, although since only 5 tasks in the TH1.1 suite are estimated to take humans longer than 16 hours, it is infeasible to precisely measure time horizons in this range.",
+      "source": {
+        "evidence_statement_id": 1399,
+        "title": "Executive summary and guide to the report",
+        "url": "https://metr.org/blog/2026-05-19-frontier-risk-report/"
+      },
+      "expected": {
+        "E": "E1",
+        "S": "S2",
+        "P": "P1",
+        "M": "M1"
+      }
+    }
+  ]
+}

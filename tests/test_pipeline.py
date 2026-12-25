@@ -29,8 +29,10 @@ from ai_safety_map.evidence import (
     save_statement_candidates,
 )
 from ai_safety_map.ingest import (
+    MAX_PAGE_BYTES,
     _SourceRedirectHandler,
     _open_with_retries,
+    discover_article_links,
     discover_article_urls,
     fetch_html,
     find_topic_candidates,
@@ -139,6 +141,16 @@ class PipelineTests(unittest.TestCase):
             ["https://example.org/blog/2026/monitoring/"],
         )
 
+    def test_discovery_can_upgrade_configured_http_links_without_fetching_over_http(self) -> None:
+        source = {**SOURCE, "upgrade_http_links": True}
+        self.assertEqual(
+            discover_article_urls(
+                source,
+                '<a href="http://example.org/blog/2026/sonnet-card/">Card</a>',
+            ),
+            ["https://example.org/blog/2026/sonnet-card/"],
+        )
+
     def test_discovery_accepts_only_configured_external_hosts_and_paths(self) -> None:
         source = {
             "listing_url": "https://example.org/cards",
@@ -154,6 +166,32 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(
             discover_article_urls(source, html),
             ["https://assets.example.org/abc123.pdf"],
+        )
+
+    def test_discovery_includes_linked_research_and_index_html_articles(self) -> None:
+        source = {
+            "listing_url": "https://alignment.anthropic.com/",
+            "host": "alignment.anthropic.com",
+            "allowed_hosts": [
+                "alignment.anthropic.com",
+                "www.anthropic.com",
+            ],
+            "path_patterns": [
+                r"^/\d{4}/[^/]+(?:/index\.html)?/?$",
+                r"^/research/[^/]+/?$",
+            ],
+        }
+        html = """
+        <a href="/2025/research/index.html">Indexed post</a>
+        <a href="https://www.anthropic.com/research/alignment-faking">Linked study</a>
+        <a href="https://untrusted.example/research/ignored">Untrusted</a>
+        """
+        self.assertEqual(
+            discover_article_urls(source, html),
+            [
+                "https://alignment.anthropic.com/2025/research/index.html",
+                "https://www.anthropic.com/research/alignment-faking",
+            ],
         )
 
     def test_discovery_filters_system_cards_by_nested_link_text(self) -> None:
@@ -174,6 +212,55 @@ class PipelineTests(unittest.TestCase):
             discover_article_urls(source, html),
             ["https://cards.example.org/gpt-5"],
         )
+
+    def test_discovery_excludes_system_cards_from_responsible_scaling_policy_pdfs(self) -> None:
+        source = {
+            "listing_url": "https://www.anthropic.com/responsible-scaling-policy",
+            "host": "www.anthropic.com",
+            "allowed_hosts": ["www.anthropic.com", "assets.claude.com"],
+            "path_patterns": [r"^/[^/]+\.pdf$"],
+            "link_text_exclude_pattern": r"^Claude\b",
+        }
+        html = """
+        <a href="https://assets.claude.com/card.pdf">Claude 3.5 Sonnet</a>
+        <a href="https://assets.claude.com/rsp.pdf">Version 3.2</a>
+        <a href="https://assets.claude.com/other.pdf">See the PDF</a>
+        """
+        self.assertEqual(
+            discover_article_urls(source, html),
+            [
+                "https://assets.claude.com/rsp.pdf",
+                "https://assets.claude.com/other.pdf",
+            ],
+        )
+
+    def test_scan_fetches_configured_supplemental_document_urls(self) -> None:
+        source = {
+            **SOURCE,
+            "supplemental_urls": [
+                "https://example.org/blog/2026/supplemental-card/"
+            ],
+        }
+        pages = {
+            "https://example.org/blog/": "<h1>Index</h1>",
+            "https://example.org/blog/2026/supplemental-card/": (
+                "<h1>GPT-4 System Card</h1><p>Safety evaluation.</p>"
+            ),
+        }
+
+        def fetch_page(url: str, host: str) -> str:
+            self.assertEqual(host, "example.org")
+            return pages[url]
+
+        scan = scan_source(
+            source,
+            TAXONOMY,
+            fetcher=fetch_page,
+        )
+
+        self.assertEqual(len(scan.records), 1)
+        article, _ = scan.records[0]
+        self.assertEqual(article.title, "GPT-4 System Card")
 
     def test_article_metadata_and_topic_matches_are_candidates(self) -> None:
         article = parse_article(
@@ -202,6 +289,168 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(len(article.content_hash), 64)
         self.assertEqual(candidates[0]["topic_id"], "oversight")
         self.assertEqual(candidates[0]["match_count"], 2)
+
+    def test_system_card_title_resolves_multiple_model_identities(self) -> None:
+        source = {**SOURCE, "document_type": "model_system_card"}
+        article = parse_article(
+            source,
+            "https://example.org/blog/2026/combined-card/",
+            "<h1>Claude Opus 5.6 and Sonnet 5.6 System Card</h1>",
+        )
+
+        self.assertEqual(
+            article.model_version,
+            "Claude Opus 5.6; Claude Sonnet 5.6",
+        )
+        self.assertEqual(article.model_version_source, "card_title")
+        openai_article = parse_article(
+            source,
+            "https://openai.com/index/openai-o1-system-card/",
+            "<h1>OpenAI o1 System Card</h1>",
+        )
+        self.assertEqual(openai_article.model_version, "OpenAI o1")
+        openai_multi_model_article = parse_article(
+            source,
+            "https://openai.com/index/gpt-5-1-system-card/",
+            "<h1>GPT-5.1 Instant and GPT-5.1 Thinking System Card Addendum</h1>",
+        )
+        self.assertEqual(
+            openai_multi_model_article.model_version,
+            "GPT-5.1 Instant; GPT-5.1 Thinking",
+        )
+        sora_article = parse_article(
+            source,
+            "https://openai.com/index/sora-2-system-card/",
+            "<h1>Sora 2 System Card</h1>",
+        )
+        self.assertEqual(sora_article.model_version, "Sora 2")
+
+    def test_system_card_pdf_identity_alias_is_persisted(self) -> None:
+        source = {**SOURCE, "document_type": "model_system_card"}
+        article = parse_pdf_article(
+            source,
+            "https://assets.claude.com/fed9cc193a14b84131812372d8d5857f8f304c52.pdf",
+            make_pdf("Model card evidence."),
+        )
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with connect(Path(temp_dir) / "state.db") as connection:
+                save_records(connection, [(article, [])])
+                stored = connection.execute(
+                    "SELECT model_version, model_version_source FROM articles WHERE url = ?",
+                    (article.url,),
+                ).fetchone()
+                report = render_report(connection)
+
+        self.assertEqual(stored, ("Claude 3.5 Sonnet", "card_url_alias"))
+        self.assertIn(
+            "- Model identity provenance: curated card URL mapping",
+            report,
+        )
+        archived_card = parse_pdf_article(
+            source,
+            "https://assets.claude.com/f2986af8d052f26236f6251da62d16172cfabd6e.pdf",
+            make_pdf("Archived model card evidence."),
+        )
+        self.assertEqual(archived_card.model_version, "Claude 3.0 Opus")
+        self.assertEqual(archived_card.model_version_source, "card_url_alias")
+
+    def test_date_provenance_prefers_full_date_in_url_and_marks_unknown_dates(self) -> None:
+        article = parse_article(
+            SOURCE,
+            "https://example.org/blog/2025-08-14-monitoring/",
+            """
+            <html><head>
+            <meta property="article:published_time" content="2026-02-03T10:00:00Z">
+            </head><body><h1>Monitoring</h1><p>Research results.</p></body></html>
+            """,
+        )
+        undated = parse_article(
+            SOURCE,
+            "https://example.org/blog/monitoring/",
+            "<h1>Monitoring</h1><p>Research results.</p>",
+        )
+        self.assertEqual(article.published_at, "2025-08-14T00:00:00")
+        self.assertEqual((article.date_source, article.date_quality), ("url", "medium"))
+        self.assertIsNone(undated.published_at)
+        self.assertEqual((undated.date_source, undated.date_quality), ("none", "none"))
+        json_ld = parse_article(
+            SOURCE,
+            "https://example.org/blog/json-ld/",
+            """
+            <html><head><script type="application/ld+json">
+            {"@type":"Article","datePublished":"2023-11-12"}
+            </script></head><body><h1>Research</h1><p>Research results.</p></body></html>
+            """,
+        )
+        visible_date = parse_article(
+            SOURCE,
+            "https://example.org/blog/visible-date/",
+            "<h1>Research</h1><p>Published December 9th, 2026. Research results.</p>",
+        )
+        self.assertEqual((json_ld.date_source, json_ld.date_quality), ("jsonld", "high"))
+        self.assertEqual(json_ld.published_at, "2023-11-12T00:00:00")
+        self.assertEqual((visible_date.date_source, visible_date.date_quality), ("page_text", "medium"))
+        self.assertEqual(visible_date.published_at, "2026-12-09T00:00:00")
+
+    def test_listing_metadata_supplies_date_fallback_and_is_persisted(self) -> None:
+        listing_html = """
+        <article><a href="/blog/2026/listing-date/">
+          <h2>Monitor evaluation</h2>
+          <p>Researchers evaluate human oversight in agent settings.</p>
+          <p>Published December 9th, 2026</p>
+        </a></article>
+        """
+        pages = {
+            "https://example.org/blog/": listing_html,
+            "https://example.org/blog/2026/listing-date/": (
+                "<h1>Monitor evaluation</h1>"
+                "<p>Researchers evaluate human oversight in agent settings.</p>"
+            ),
+        }
+
+        def fetch_page(url: str, host: str) -> str:
+            self.assertEqual(host, SOURCE["host"])
+            return pages[url]
+
+        scan = scan_source(
+            SOURCE,
+            TAXONOMY,
+            fetcher=fetch_page,
+        )
+        article, _ = scan.records[0]
+        self.assertEqual(article.published_at, "2026-12-09T00:00:00")
+        self.assertEqual(
+            (article.date_source, article.date_quality),
+            ("listing_page", "medium"),
+        )
+        self.assertEqual(article.listing_date_text, "December 9th, 2026")
+        self.assertIn(
+            "Researchers evaluate human oversight", article.listing_text or ""
+        )
+
+        with tempfile.TemporaryDirectory() as directory:
+            with connect(Path(directory) / "state.db") as connection:
+                save_records(connection, scan.records, "1.0.0")
+                stored = connection.execute(
+                    """
+                    SELECT published_at, date_source, date_quality, listing_text,
+                           listing_date_text, listing_published_at
+                    FROM articles WHERE url = ?
+                    """,
+                    (article.url,),
+                ).fetchone()
+        self.assertEqual(stored[0:3], ("2026-12-09T00:00:00", "listing_page", "medium"))
+        self.assertIn("Researchers evaluate human oversight", stored[3])
+        self.assertEqual(stored[4:], ("December 9th, 2026", "2026-12-09T00:00:00"))
+
+    def test_listing_date_parser_keeps_month_precision_without_fabricating_a_day(self) -> None:
+        links = discover_article_links(
+            SOURCE,
+            '<a href="/blog/2026/research/">Aug 2026 Research summary</a>',
+        )
+        self.assertEqual(len(links), 1)
+        self.assertEqual(links[0].listing_date_text, "Aug 2026")
+        self.assertIsNone(links[0].published_at)
 
     def test_pdf_extraction_preserves_page_locator(self) -> None:
         article = parse_pdf_article(
@@ -321,6 +570,28 @@ class PipelineTests(unittest.TestCase):
             )
 
         self.assertEqual(fetched, pdf_content)
+
+    def test_html_fetch_keeps_a_bounded_response_size(self) -> None:
+        response = Mock()
+        response.geturl.return_value = "https://example.org/document/report"
+        response.headers.get_content_type.return_value = "text/html"
+        response.read.side_effect = lambda requested: b"x" * requested
+
+        with (
+            patch("ai_safety_map.ingest._robots_for_host") as robots_for_host,
+            patch(
+                "ai_safety_map.ingest._open_with_retries",
+                return_value=nullcontext(response),
+            ),
+        ):
+            robots_for_host.return_value.can_fetch.return_value = True
+            with self.assertRaisesRegex(ValueError, "Page exceeds"):
+                fetch_html(
+                    "https://example.org/document/report",
+                    "example.org",
+                )
+
+        self.assertEqual(response.read.call_args.args[0], MAX_PAGE_BYTES + 1)
 
     def test_source_configuration_validation_is_strict_and_non_mutating(self) -> None:
         validated = validate_sources([SOURCE])
@@ -466,6 +737,43 @@ class PipelineTests(unittest.TestCase):
             self.assertIsNone(recovered[6])
             self.assertEqual(failure_run, ("failed", "temporary timeout"))
 
+    def test_health_fails_when_expected_document_coverage_is_below_threshold(self) -> None:
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            database = root / "state.db"
+            manifest = root / "expected-documents.json"
+            manifest.write_text(
+                json.dumps(
+                    {
+                        "minimum_coverage": 0.95,
+                        "sources": [
+                            {
+                                "source_id": SOURCE["id"],
+                                "expected_urls": [
+                                    "https://example.org/blog/2026/expected/"
+                                ],
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with connect(database) as connection:
+                save_source_metadata(connection, SOURCE)
+                record_source_success(connection, SOURCE["id"])
+            with patch(
+                "sys.argv",
+                [
+                    "ai-safety-map",
+                    "health",
+                    "--database",
+                    str(database),
+                    "--coverage-manifest",
+                    str(manifest),
+                ],
+            ):
+                self.assertEqual(main(), 1)
+
     def test_scan_records_source_failure_and_continues_to_later_sources(self) -> None:
         second_source = {**SOURCE, "id": "second-example", "name": "Second Example"}
         article = parse_article(
@@ -523,6 +831,91 @@ class PipelineTests(unittest.TestCase):
             )
             self.assertEqual(checkpoints, {"second-example"})
 
+    def test_scan_queues_only_new_evidence_above_its_high_water_mark(self) -> None:
+        topic = {
+            "id": "oversight",
+            "category": "Oversight",
+            "pillar": "control",
+            "description": "Human oversight and monitoring.",
+            "keywords": ["human oversight", "monitoring"],
+        }
+        taxonomy = [topic]
+        old_article = parse_article(
+            SOURCE,
+            "https://example.org/blog/2026/old-evaluation/",
+            "<h1>Old evaluation</h1><p>In our evaluation, the model completed 3 of 10 tasks.</p>",
+        )
+        new_article = parse_article(
+            SOURCE,
+            "https://example.org/blog/2026/new-evaluation/",
+            """
+            <h1>Monitoring evaluation</h1>
+            <p>Human oversight was assessed. In our evaluation, the model completed 4 of 10 tasks.</p>
+            """,
+        )
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            sources_path = root / "sources.json"
+            taxonomy_path = root / "taxonomy.json"
+            database = root / "state.db"
+            sources_path.write_text(json.dumps([SOURCE]), encoding="utf-8")
+            taxonomy_path.write_text(
+                json.dumps({"version": "1.0.0", "topics": taxonomy}),
+                encoding="utf-8",
+            )
+            with connect(database) as connection:
+                save_taxonomy(connection, "1.0.0", taxonomy)
+                save_records(connection, [(old_article, [])], "1.0.0")
+                old_candidates = extract_statements(old_article, "1.0.0")
+                self.assertTrue(old_candidates)
+                save_statement_candidates(connection, old_article, old_candidates)
+                high_water_mark = connection.execute(
+                    "SELECT MAX(id) FROM evidence_statements"
+                ).fetchone()[0]
+
+            with (
+                patch(
+                    "sys.argv",
+                    [
+                        "ai-safety-map",
+                        "scan",
+                        "--database",
+                        str(database),
+                        "--sources",
+                        str(sources_path),
+                        "--taxonomy",
+                        str(taxonomy_path),
+                    ],
+                ),
+                patch(
+                    "ai_safety_map.cli.scan_source",
+                    return_value=SourceScan(
+                        [
+                            (
+                                new_article,
+                                find_topic_candidates(new_article.text, taxonomy),
+                            )
+                        ],
+                        complete_index=True,
+                    ),
+                ),
+            ):
+                self.assertEqual(main(), 0)
+
+            with connect(database) as connection:
+                queued_ids = [
+                    row[0]
+                    for row in connection.execute(
+                        "SELECT evidence_statement_id FROM observation_score_queue"
+                    )
+                ]
+                new_id = connection.execute(
+                    "SELECT id FROM evidence_statements WHERE article_url = ?",
+                    (new_article.url,),
+                ).fetchone()[0]
+            self.assertGreater(new_id, high_water_mark)
+            self.assertEqual(queued_ids, [new_id])
+
     def test_canonicalize_rejects_credentials_and_nonstandard_ports(self) -> None:
         for url in (
             "https://user:password@example.org/blog/report",
@@ -559,6 +952,40 @@ class PipelineTests(unittest.TestCase):
             self.assertIn(article.url, report)
             self.assertIn("automated candidates", report)
             self.assertIn("Source checkpoints", report)
+
+    def test_undated_articles_use_explicit_bucket_not_retrieval_year(self) -> None:
+        dated = parse_article(
+            SOURCE,
+            "https://example.org/blog/2024-05-06-monitoring/",
+            "<h1>Monitoring</h1><p>Human oversight.</p>",
+        )
+        undated = parse_article(
+            SOURCE,
+            "https://example.org/blog/no-date/",
+            "<h1>Monitoring</h1><p>Human oversight.</p>",
+        )
+        candidates = find_topic_candidates("Human oversight", TAXONOMY)
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            database = Path(temporary_directory) / "state.db"
+            with connect(database) as connection:
+                save_taxonomy(connection, "1.0.0", TAXONOMY)
+                save_records(
+                    connection,
+                    [(dated, candidates), (undated, candidates)],
+                    "1.0.0",
+                )
+                analysis = temporal_topic_analysis(connection)
+                monthly = publication_analysis(connection)["monthly"]
+                dated_filter = publication_analysis(
+                    connection,
+                    ReportFilters(since="2024-01-01"),
+                )["monthly"]
+                report = render_report(connection)
+            self.assertEqual(analysis["years"], ["2024", "undated"])
+            self.assertIn(("undated", "frontier_claim", 1), monthly)
+            self.assertEqual(dated_filter, [("2024-05", "frontier_claim", 1)])
+            self.assertIn("Published: date unknown", report)
+            self.assertIn("Date provenance: none (none quality)", report)
 
     def test_content_changes_and_complete_indexes_mark_removed_documents(self) -> None:
         original = parse_article(
@@ -1326,7 +1753,8 @@ class PipelineTests(unittest.TestCase):
                 );
                 INSERT INTO articles VALUES (
                     'https://example.org/a', 'example', 'Example Lab', 'Example',
-                    'frontier_claim', 'Title', NULL, 'Summary', '2026-01-01', '2026-01-01'
+                    'frontier_claim', 'Title', '2025-02-01', 'Summary',
+                    '2026-01-01', '2026-01-01'
                 );
                 INSERT INTO topic_candidates VALUES (
                     'https://example.org/a', 'oversight', 'Oversight', 'control', 1,
@@ -1338,7 +1766,8 @@ class PipelineTests(unittest.TestCase):
             with connect(database) as connection:
                 article = connection.execute(
                     """
-                    SELECT canonical_url, publisher, document_type, content_hash, last_change
+                    SELECT canonical_url, publisher, document_type, content_hash, last_change,
+                           date_source, date_quality
                     FROM articles WHERE url = 'https://example.org/a'
                     """
                 ).fetchone()
@@ -1350,7 +1779,15 @@ class PipelineTests(unittest.TestCase):
                 ).fetchone()
             self.assertEqual(
                 article,
-                ("https://example.org/a", "Example", "article", "", "unknown"),
+                (
+                    "https://example.org/a",
+                    "Example",
+                    "article",
+                    "",
+                    "unknown",
+                    "legacy",
+                    "low",
+                ),
             )
             self.assertEqual(candidate, ("0.1.0", None, 1))
 
@@ -1358,11 +1795,51 @@ class PipelineTests(unittest.TestCase):
         version, topics = load_taxonomy(Path("data/taxonomy.json"))
         references = json.loads(Path("data/references.json").read_text(encoding="utf-8"))["references"]
         reference_ids = {reference["id"] for reference in references}
-        self.assertEqual(version, "1.0.0")
-        self.assertGreaterEqual(len(topics), 40)
+        topic_ids = {topic["id"] for topic in topics}
+        self.assertEqual(version, "1.2.0")
+        self.assertGreaterEqual(len(topics), 45)
         self.assertTrue(
             all(reference_id in reference_ids for topic in topics for reference_id in topic["reference_ids"])
         )
+        image_map = Path("docs/taxonomy-image-map.md").read_text(encoding="utf-8")
+        mapped_ids = [
+            line.split("`")[1]
+            for line in image_map.splitlines()
+            if line.startswith("|") and "`" in line
+        ]
+        self.assertGreaterEqual(len(mapped_ids), 40)
+        self.assertTrue(set(mapped_ids).issubset(topic_ids))
+
+    def test_pilot_topics_match_core_phrases_and_persist_aliases(self) -> None:
+        version, topics = load_taxonomy(Path("data/taxonomy.json"))
+        probes = {
+            "AI swarms are starting to pose indirect takeover risk": "swarm-misalignment",
+            "Models colluded with untrusted monitors": "collusion",
+            "Recent frontier models are reward hacking": "reward-hacking",
+            "Chain-of-thought monitorability matters": "cot-monitorability",
+            "The model showed sandbagging": "sandbagging",
+            "Researchers study multi-agent systems": "multi-agent-dynamics",
+        }
+        for passage, expected_topic in probes.items():
+            with self.subTest(passage=passage):
+                matched = {
+                    candidate["topic_id"]
+                    for candidate in find_topic_candidates(passage, topics)
+                }
+                self.assertIn(expected_topic, matched)
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            with connect(Path(temporary_directory) / "taxonomy.db") as connection:
+                save_taxonomy(connection, version, topics, "2026-12-24")
+                aliases = json.loads(
+                    connection.execute(
+                        """
+                        SELECT aliases_json FROM taxonomy_topics
+                        WHERE version = ? AND topic_id = 'multi-agent-dynamics'
+                        """,
+                        (version,),
+                    ).fetchone()[0]
+                )
+        self.assertIn("multi-agent interactions", aliases)
 
     def test_source_indexes_cover_cards_policies_and_independent_research(self) -> None:
         sources = load_json(Path("data/sources.json"))

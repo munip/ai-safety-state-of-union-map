@@ -28,16 +28,21 @@ The first release is intentionally conservative:
 - METR and Redwood Research articles are recorded as **independent observations**; this label does not mean independently verified ground truth.
 - Topic matches are **unreviewed candidates**, not extracted or verified claims.
 - The versioned starter taxonomy is grounded in the supplied map and linked primary references. It is an evolving working classification, not an exhaustive ontology.
-- The source list includes Anthropic's alignment blog, model system cards, and Responsible Scaling Policy versions; OpenAI's safety/alignment and model system-card indexes; METR research; and Redwood Research's blog and research index.
+- The source list includes Anthropic's alignment blog, model system cards, and Responsible Scaling Policy versions; OpenAI's safety/alignment and Deployment Safety hubs; METR research; and Redwood Research's blog and research index.
 - PDF matches retain page numbers in their supporting excerpts. Extracted document bodies are not persisted.
 - Challenge weights and causal relationships are not inferred from article counts or keyword frequency.
-- Index discovery follows standard `rel="next"` links up to 20 pages per source by default. Source completion checkpoints are stored after each successful index scan; an incomplete source is safely retried from its index on the next run. A document is marked removed only for an explicitly complete index that was fetched below its configured caps.
+- Publications without reliable dates remain explicitly undated; retrieval time is never used as a publication date.
+- Listing link text and dates are retained alongside each article. A full date from the listing is used only when the article page supplies no date; month-only listing text is preserved without inventing a day.
+- System-card model identities are resolved only from explicit card titles or curated URL aliases, with the resolution source stored separately. Unknown identities remain null; publication dates are not reused as model-release dates.
+- Index discovery follows standard `rel="next"` links up to 20 pages per source by default and supports validated supplemental URLs for official sitemap entries. Source completion checkpoints are stored after each successful index scan; an incomplete source is safely retried from its index on the next run. A document is marked removed only for an explicitly complete index that was fetched below its configured caps.
+- `health` compares configured expected documents with current records and exits unsuccessfully when any source is unhealthy or coverage falls below the manifest's 95% threshold. The manifests identify their index and scope; count-based baselines are explicitly labeled where an exact URL list is not yet available.
 - Collection fetches public pages only. Review source terms and robots policies before expanding collection.
 
 ## Requirements
 
 - Python 3.11 or newer
-- Internet access for `scan`; `report` works offline
+- Internet access for `scan`; `report` works offline. Model judging needs an
+  available open-weight model gateway.
 
 ## Quick start
 
@@ -87,6 +92,157 @@ ai-safety-map evaluate-extractor
 
 `evaluate-extractor` reports precision, recall, and F1 on the small labeled set in `data/evidence-evaluation.json`. Keep extracted statements in the review queue unless a human accepts them; the CLI does not auto-publish extractor output.
 
+### Passage-level taxonomy classification
+
+The open-weight multi-label classifier runs on current evidence passages and
+stores provisional topic labels, model identity, and novel-topic suggestions in
+SQLite. It does not accept the evidence or replace reviewed topic tags. The
+first invocation queues eligible current statements for the selected taxonomy
+version; `--limit` caps model calls, and failed requests require an explicit
+retry:
+
+```powershell
+ai-safety-map classify-pending --model groq/qwen/qwen3.8-27b --limit 10
+ai-safety-map classification-list --status pending
+ai-safety-map classification-list --status classified --novel-only
+ai-safety-map classify-pending --model groq/qwen/qwen3.8-27b `
+  --limit 10 --retry-failed
+```
+
+Novel suggestions and classified passages with no suitable topic can be
+inspected with `--novel-only`; pending and failed items are available through
+the corresponding `--status`. The classifier never creates taxonomy nodes
+automatically. Human evaluation files use this shape:
+
+```json
+[
+  {
+    "evidence_statement_id": 12,
+    "expected_topic_ids": ["agent-oversight", "scheming-deception-evals"]
+  }
+]
+```
+
+Run `ai-safety-map evaluate-classification --dataset <labeled-cases.json>` to
+report coverage and per-topic precision/recall for stored labels. Missing
+predictions count as empty labels. The 100-passage acceptance target remains
+dependent on human annotations; model-produced labels are not gold data.
+
+### Optional open-weight model judging
+
+The `score-evidence` command scores a human-accepted, current evidence statement
+with two distinct open-weight model vendors. It persists the
+individual validated answers, source locator/hash, returned model identities,
+rubric and prompt versions, calibration-example-set version, agreement, and
+audit flags in SQLite. Disagreements retain both
+answers and have no consensus score; machine confidence remains null and
+uncalibrated. The rubric is `cl_v1` (0–9 plus null), distinct from the existing
+1–5 reviewer-urgency scale.
+
+```powershell
+ai-safety-map evidence list --status accepted
+ai-safety-map score-evidence --database data/state.db --id 18 `
+  --topic multi-agent-dynamics `
+  --judge groq/qwen/qwen3.8-27b `
+  --judge groq/openai/gpt-oss-120b
+ai-safety-map explorer --database data/state.db --output reports/explorer.html
+```
+
+The Groq routes above were live-tested with the scoring prompt; gateway
+availability, rate limits, and retention policies still apply. They are
+different model families (Qwen/Alibaba and GPT-OSS/OpenAI) even though they use
+the same gateway. Credentials may be supplied through the provider's environment
+variable or imported in memory from the user's `~\.free-coding-models.json`;
+values are never logged or written to this project's database. The local `fcm`
+route still requires the free-coding-models daemon. The scorer verifies that the
+two requested and returned model identifiers belong to different recognized
+open-weight families. It sends only the accepted evidence passage and
+topic/source metadata, not the stored document body. This direct command refuses
+stale or unaccepted statements, and gateway failures do not create partial
+observations.
+
+For a human-in-the-loop batch, `scan` queues only newly inserted, current
+evidence candidates that have a current non-rejected topic match; it does not
+backfill the existing evidence backlog. It makes no model calls. After a
+successful scan, `scripts/run_daily.ps1` runs `score-pending` with a default cap
+of 10 statements and the two Groq models shown above. Override the pair and cap
+with `-Judge` and `-ScoringLimit`, or disable daily judging with
+`-SkipScoring`. A pending batch can also be run directly:
+
+```powershell
+ai-safety-map score-pending --limit 10 `
+  --judge groq/qwen/qwen3.8-27b `
+  --judge groq/openai/gpt-oss-120b
+```
+
+Candidate scores are provisional: observation review does not accept the
+underlying evidence, and provisional observations are excluded from the public
+explorer/trend data until the separate evidence-review acceptance. Provider,
+validation, and rate-limit failures are reported; an incomplete judge pair is
+never persisted. Failed queue rows are retried only with `--retry-failed`.
+List provisional scores, including agreements that do not need an audit, with
+`ai-safety-map observation list --status provisional`.
+
+The local HTML explorer keeps frontier claims and independent observations
+separate, plots only dated consensus scores, and displays undated, disputed, and
+audit-required records explicitly. It has no external runtime dependencies.
+`judge-passage` remains available for non-persistent one-off judging.
+
+### Human review and golden-set evaluation
+
+Machine observations can be reviewed without changing the saved vendor answers.
+Accepting or rejecting records the reviewer, rationale, and before/after state;
+correcting an observation requires E/S/P/M labels, direction, mitigation basis,
+and a verbatim source quote. The Challenge Level is derived from the corrected
+labels. Judge responses remain available in the audit history.
+
+```powershell
+ai-safety-map observation list --database data/state.db --status needs-audit
+ai-safety-map observation review --database data/state.db --id 23 `
+  --decision accept --reviewer "reviewer-name" `
+  --summary "Reviewed the source and judge responses."
+ai-safety-map observation review --database data/state.db --id 24 `
+  --decision correct --reviewer "reviewer-name" `
+  --summary "The source supports the corrected labels." `
+  --evidence-stage E5 --severity S2 --prevalence P1 --mitigation M2 `
+  --mitigation-basis tested --direction worse --quote "<verbatim source quote>"
+ai-safety-map observation history --database data/state.db --id 24
+```
+
+Human-rejected observations remain visible in the ledger but are excluded from
+the explorer's trend chart. Candidate observations can be reviewed without
+changing their separate evidence-review status. Only a human-corrected
+observation on separately accepted, current evidence can be explicitly
+promoted as a calibration example:
+
+```powershell
+ai-safety-map observation promote-example --database data/state.db --id 24 `
+  --reviewer "reviewer-name" --summary "Approved for future judge calibration."
+```
+
+Each approval creates an immutable example-set version; future prompts include
+at most three approved examples matching the topic and evidence stream. Scores
+record the prompt and example-set versions used. Corrections are not promoted
+automatically, and the human-labeled golden set is not automatically used as
+prompt material. `data/golden-set.json` is a small, user-labeled
+starter set; its three cases are a regression seed, not a quality guarantee.
+The labeled cases do not accept their source statements in `data/state.db`;
+direct `score-evidence` still requires a separate human acceptance decision.
+Evaluate two different open-weight model vendors explicitly with:
+
+```powershell
+ai-safety-map evaluate-golden `
+  --database data/state.db `
+  --judge groq/qwen/qwen3.8-27b `
+  --judge groq/openai/gpt-oss-120b
+```
+
+Evaluation sends only each listed passage, matching active approved examples,
+and topic/source metadata to the gateways; it does not send expected labels. It
+compares returned E/S/P/M labels and derived Challenge Levels with the human
+labels, writes no scoring rows, and reports prompt/example versions,
+per-model accuracy, and failures.
+
 The scanner is idempotent on canonical article URLs and records content hashes, observed document versions, per-source checkpoints, and new/changed/removed status. Each index has configurable link and page caps; the broader indexes currently allow up to 100 links per scan. Preserve the SQLite database between runs to retain history. Nonstandard pagination and automatic removal detection for incomplete indexes remain future work.
 
 Urgency assessments are explicit reviewer judgments, never inferred from mentions or publication volume. They require a taxonomy topic, time window, confidence, rationale, uncertainty, and at least one accepted/current evidence statement:
@@ -129,7 +285,7 @@ See [ROADMAP.md](ROADMAP.md) for the staged research, data, visualization, and a
 
 ## Data and interpretation
 
-The SQLite database stores normalized source metadata, versioned taxonomy nodes, article records and versions, topic-match candidates, sentence-level evidence candidates, reviewed topic assessments, evidence relationships, model releases and lineage, review history, and per-source scan checkpoints. Article records include publisher, document type, canonical URL, publication/update/retrieval dates, content hashes, and a model/system version when explicitly available. Evidence candidates retain exact source text, character offsets, PDF page locators, evidence stream, and taxonomy version.
+The SQLite database stores normalized source metadata, versioned taxonomy nodes, article records and versions, topic-match candidates, sentence-level evidence candidates, reviewed topic assessments, persisted observations and per-judge results, append-only human observation reviews, evidence relationships, model releases and lineage, review history, and per-source scan checkpoints. Article records include publisher, document type, canonical URL, publication/update/retrieval dates, content hashes, and a model/system version when explicitly available. Evidence candidates retain exact source text, character offsets, PDF page locators, evidence stream, and taxonomy version.
 
 The project distinguishes source type from evidence quality. Frontier-lab publications may contain claims, results, policy commitments, or descriptions of evaluations. Independent research publications may contain measurements or critiques, but are not automatically ground truth. Reports must preserve that distinction and cite the original article.
 
@@ -146,7 +302,11 @@ ai-safety-map health --database data/state.db
 
 Network fetches keep the one-request-per-second per-host limit and retry transient network failures, HTTP 429 responses, and server errors up to three attempts. A scan continues to later sources after a known per-source failure, records the error, and exits nonzero; failed sources do not advance their checkpoints. Inspect `health` and the report's collection-wide health/change sections before treating a run as complete. Successful sources reset their consecutive-failure count.
 
-On Windows, `scripts/run_daily.ps1` runs a scan, writes reports, displays health, and appends a transcript under the ignored `logs/` directory. To schedule it, create a daily task in Windows Task Scheduler with:
+On Windows, `scripts/run_daily.ps1` runs a scan, scores a capped batch after a
+successful scan, writes reports, displays health, and appends a transcript under
+the ignored `logs/` directory. Scoring failure does not prevent report/health
+generation, but makes the script exit nonzero. To schedule it, create a daily
+task in Windows Task Scheduler with:
 
 - **Program:** `powershell.exe`
 - **Arguments:** `-NoProfile -File "C:\path\to\AISafetyClaimsMap\scripts\run_daily.ps1"`
@@ -166,4 +326,4 @@ python -m unittest discover -s tests -v
 
 ## Security
 
-Never commit tokens, `.env` files, API keys, or private credentials. This MVP does not need a GitHub token or an LLM API key.
+Never commit tokens, `.env` files, API keys, or private credentials. Scanning and reporting require no LLM API key; the optional judge uses a configured free gateway or a local open-weight model.

@@ -202,7 +202,7 @@ def list_evidence(
         FROM evidence_statements AS es
         JOIN articles AS a ON a.url = es.article_url
         WHERE es.review_status = ? {stale_filter}
-        ORDER BY COALESCE(a.published_at, a.retrieved_at) DESC, es.id
+        ORDER BY a.published_at DESC, es.id
         LIMIT ?
         """,
         (status, limit),
