@@ -54,7 +54,7 @@ ai-safety-map scan
 ai-safety-map report
 ```
 
-By default, the database is `data/state.db`; report writes `reports/latest.md`, a date-stamped report, and matching SVG chart files. Generated outputs and the database are local and ignored by Git. Filter reports by topic, evidence stream, source ID, model/version, or publication date:
+By default, the database is `data/state.db`; report writes `reports/latest.md`, a date-stamped report, and matching SVG chart files. The database and working outputs are ignored by Git; publish selected dated reports, charts, and explorer snapshots under `docs/reports/` so they are versioned. Filter reports by topic, evidence stream, source ID, model/version, or publication date:
 
 ```powershell
 ai-safety-map scan --database data/state.db --sources data/sources.json --taxonomy data/taxonomy.json
