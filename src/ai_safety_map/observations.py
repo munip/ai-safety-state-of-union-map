@@ -39,6 +39,7 @@ _REVIEWABLE_DIMENSIONS = {
 }
 _REVIEW_SNAPSHOT_FIELDS = (
     "challenge_level",
+    "mean_challenge_level",
     "evidence_stage",
     "severity",
     "prevalence",
@@ -60,6 +61,7 @@ class ObservationResult:
     observation_id: int
     topic_id: str
     challenge_level: int | None
+    mean_challenge_level: float | None
     judge_agreement: float
     needs_audit: bool
     contested: bool
@@ -162,7 +164,8 @@ def _cached_result(
 ) -> ObservationResult:
     row = connection.execute(
         """
-        SELECT challenge_level, judge_agreement, needs_audit, contested,
+        SELECT challenge_level, mean_challenge_level, judge_agreement,
+               needs_audit, contested,
                prompt_version, example_set_version
         FROM observations WHERE id = ?
         """,
@@ -179,8 +182,8 @@ def _cached_result(
     if (
         row is None
         or [item[0] for item in judge_rows] != judge_specs
-        or row[4] != prompt_version
-        or row[5] != example_set_version
+        or row[5] != prompt_version
+        or row[6] != example_set_version
     ):
         raise ValueError(
             "This observation was previously scored with different judges or prompt examples; "
@@ -190,9 +193,10 @@ def _cached_result(
         observation_id=observation_id,
         topic_id=topic_id,
         challenge_level=row[0],
-        judge_agreement=row[1],
-        needs_audit=bool(row[2]),
-        contested=bool(row[3]),
+        mean_challenge_level=row[1],
+        judge_agreement=row[2],
+        needs_audit=bool(row[3]),
+        contested=bool(row[4]),
         vendors=(judge_rows[0][1], judge_rows[1][1]),
         returned_models=(judge_rows[0][2], judge_rows[1][2]),
         cached=True,
@@ -360,6 +364,11 @@ def score_evidence_statement(
         and not any(answer.unsure for answer in answers)
     )
     score = scores[0] if consensus and scores[0] == scores[1] else None
+    mean_score = (
+        sum(score for score in scores if score is not None) / len(scores)
+        if all(score is not None for score in scores)
+        else None
+    )
     summary = (
         answers[0].summary
         if consensus and answers[0].summary == answers[1].summary
@@ -378,7 +387,8 @@ def score_evidence_statement(
                 UPDATE observations
                 SET source_hash = ?, source_locator = ?, stream = ?, attributed_to = ?,
                     subject_model = ?, published_at = ?, date_quality = ?,
-                    challenge_level = ?, evidence_stage = ?, severity = ?,
+                    challenge_level = ?, mean_challenge_level = ?,
+                    evidence_stage = ?, severity = ?,
                     prevalence = ?, mitigation = ?, mitigation_basis = ?,
                     direction = ?, summary = ?, quote = ?, confidence = NULL,
                     judge_agreement = ?, needs_audit = ?, contested = ?,
@@ -388,7 +398,7 @@ def score_evidence_statement(
                 """,
                 (
                     source_hash, source_locator, final_stream, final_attribution, model_subject,
-                    published_at, date_quality, score,
+                    published_at, date_quality, score, mean_score,
                     answers[0].evidence_stage if consensus else None,
                     answers[0].severity if consensus else None,
                     answers[0].prevalence if consensus else None,
@@ -410,18 +420,19 @@ def score_evidence_statement(
                     evidence_statement_id, article_url, source_hash, source_locator, sub_area_id,
                     taxonomy_version, rubric_version, stream, attributed_to,
                     subject_model, published_at, date_quality, challenge_level,
+                    mean_challenge_level,
                     evidence_stage, severity, prevalence, mitigation, mitigation_basis,
                     direction, summary, quote, confidence, judge_agreement,
                     needs_audit, contested, prompt_version, example_set_version,
                     review_status
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                           NULL, ?, ?, ?, ?, ?, 'machine')
                 """,
                 (
                     evidence_id, article_url, source_hash, source_locator, topic_id,
                     taxonomy_version, RUBRIC_VERSION, final_stream,
                     final_attribution, model_subject, published_at, date_quality,
-                    score, answers[0].evidence_stage if consensus else None,
+                    score, mean_score, answers[0].evidence_stage if consensus else None,
                     answers[0].severity if consensus else None,
                     answers[0].prevalence if consensus else None,
                     answers[0].mitigation if consensus else None,
@@ -455,6 +466,7 @@ def score_evidence_statement(
         observation_id=observation_id,
         topic_id=topic_id,
         challenge_level=score,
+        mean_challenge_level=mean_score,
         judge_agreement=agreement,
         needs_audit=needs_audit,
         contested=contested,
@@ -711,8 +723,9 @@ def list_observations(
         f"""
         SELECT o.id, o.evidence_statement_id, o.sub_area_id, o.taxonomy_version,
                o.stream, o.attributed_to, o.subject_model, o.published_at,
-               o.date_quality, o.challenge_level, o.evidence_stage, o.severity,
-               o.prevalence, o.mitigation, o.mitigation_basis, o.direction,
+               o.date_quality, o.challenge_level, o.mean_challenge_level,
+               o.evidence_stage, o.severity, o.prevalence, o.mitigation,
+               o.mitigation_basis, o.direction,
                o.summary, o.quote, o.judge_agreement, o.needs_audit, o.contested,
                o.review_status, es.statement_text, es.source_locator,
                a.title, a.canonical_url, a.url, es.review_status,
@@ -731,8 +744,9 @@ def list_observations(
         (
             observation_id, evidence_id, topic_id, taxonomy_version, stream,
             attributed_to, subject_model, published_at, date_quality,
-            challenge_level, evidence_stage, severity, prevalence, mitigation,
-            mitigation_basis, direction, summary, quote, agreement, needs_audit,
+            challenge_level, mean_challenge_level, evidence_stage, severity,
+            prevalence, mitigation, mitigation_basis, direction, summary, quote,
+            agreement, needs_audit,
             contested, review_status, passage, locator, title, canonical_url, url,
             evidence_review_status, prompt_version, example_set_version,
         ) = row
@@ -756,6 +770,7 @@ def list_observations(
                 "published_at": published_at,
                 "date_quality": date_quality,
                 "challenge_level": challenge_level,
+                "mean_challenge_level": mean_challenge_level,
                 "evidence_stage": evidence_stage,
                 "severity": severity,
                 "prevalence": prevalence,
@@ -941,6 +956,7 @@ def review_observation(
         "evidence_review_status": source_state[0],
         "provisional": source_state[0] != "accepted",
         "challenge_level": after["challenge_level"],
+        "mean_challenge_level": after["mean_challenge_level"],
         "needs_audit": after["needs_audit"],
         "contested": after["contested"],
     }

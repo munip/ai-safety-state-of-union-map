@@ -375,6 +375,9 @@ CREATE TABLE IF NOT EXISTS observations (
     challenge_level INTEGER CHECK (
         challenge_level IS NULL OR challenge_level BETWEEN 0 AND 9
     ),
+    mean_challenge_level REAL CHECK (
+        mean_challenge_level IS NULL OR mean_challenge_level BETWEEN 0 AND 9
+    ),
     evidence_stage TEXT,
     severity TEXT,
     prevalence TEXT,
@@ -548,6 +551,7 @@ def _migrate(connection: sqlite3.Connection) -> None:
         "observations": {
             "prompt_version": "TEXT NOT NULL DEFAULT 'judge_v1'",
             "example_set_version": "TEXT NOT NULL DEFAULT 'none'",
+            "mean_challenge_level": "REAL CHECK (mean_challenge_level IS NULL OR mean_challenge_level BETWEEN 0 AND 9)",
         },
     }
     for table, columns in additions.items():
@@ -568,6 +572,29 @@ def _migrate(connection: sqlite3.Connection) -> None:
         UPDATE articles
         SET date_source = 'legacy', date_quality = 'low'
         WHERE date_source = 'none' AND published_at IS NOT NULL
+        """
+    )
+    connection.execute(
+        """
+        UPDATE observations
+        SET mean_challenge_level = challenge_level
+        WHERE mean_challenge_level IS NULL AND challenge_level IS NOT NULL
+        """
+    )
+    connection.execute(
+        """
+        UPDATE observations
+        SET mean_challenge_level = (
+            SELECT AVG(oj.challenge_level)
+            FROM observation_judges AS oj
+            WHERE oj.observation_id = observations.id
+        )
+        WHERE mean_challenge_level IS NULL
+          AND (
+              SELECT COUNT(*) FROM observation_judges AS oj
+              WHERE oj.observation_id = observations.id
+                AND oj.challenge_level IS NOT NULL
+          ) = 2
         """
     )
     connection.execute(

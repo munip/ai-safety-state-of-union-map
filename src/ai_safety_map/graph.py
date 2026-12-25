@@ -203,7 +203,8 @@ def create_graph_snapshot(
     for row in connection.execute(
         """
         SELECT o.id, o.evidence_statement_id, o.sub_area_id, o.stream,
-               o.challenge_level, o.direction, o.review_status, o.contested,
+               o.challenge_level, o.mean_challenge_level, o.direction,
+               o.review_status, o.contested,
                o.needs_audit, o.source_hash, o.article_url
         FROM observations AS o
         JOIN evidence_statements AS es ON es.id = o.evidence_statement_id
@@ -215,21 +216,37 @@ def create_graph_snapshot(
         """
     ):
         (
-            observation_id, evidence_id, topic_id, stream, challenge_level, direction,
+            observation_id, evidence_id, topic_id, stream, challenge_level,
+            mean_challenge_level, direction,
             status, contested, needs_audit, source_hash, article_url,
         ) = row
         if article_url not in article_urls:
             continue
         key = f"observation:{observation_id}"
+        display_score = (
+            challenge_level
+            if status == "audited_corrected" and challenge_level is not None
+            else mean_challenge_level
+            if mean_challenge_level is not None
+            else challenge_level
+        )
+        score_label = (
+            f"Mean CL {display_score}"
+            if mean_challenge_level is not None and status != "audited_corrected"
+            else f"CL {display_score}"
+            if display_score is not None
+            else "CL unknown"
+        )
         add_node(
             key,
             "observation",
-            f"{topic_id}: CL {challenge_level if challenge_level is not None else 'unknown'}",
+            f"{topic_id}: {score_label}",
             {
                 "observation_id": observation_id,
                 "topic_id": topic_id,
                 "stream": stream,
                 "challenge_level": challenge_level,
+                "mean_challenge_level": mean_challenge_level,
                 "direction": direction,
                 "review_status": status,
                 "contested": bool(contested),

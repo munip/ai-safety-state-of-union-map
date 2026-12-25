@@ -11,6 +11,7 @@ from unittest.mock import patch
 
 from ai_safety_map.cli import main
 from ai_safety_map.explorer import write_explorer
+from ai_safety_map.graph import create_graph_snapshot, get_graph_snapshot
 from ai_safety_map.ingest import Article
 from ai_safety_map.observations import (
     list_observation_reviews,
@@ -277,6 +278,8 @@ class ObservationWorkflowTests(unittest.TestCase):
             self.assertIn("Provisional baseline", provisional_html)
             self.assertIn("Provisional evidence", provisional_html)
             self.assertIn('"evidence_review_status": "candidate"', provisional_html)
+            self.assertIn('"mean_challenge_level": 5.0', provisional_html)
+            self.assertIn("Mean CL", provisional_html)
             self.assertIn(
                 '{"id": "multi-agent-dynamics", "category": "Multi-agent dynamics"',
                 provisional_html,
@@ -406,7 +409,7 @@ class ObservationWorkflowTests(unittest.TestCase):
             )
             report = render_report(connection, provisional_baseline=True)
             self.assertIn(
-                "- 1 current-taxonomy, non-rejected observations have scores or judge records;",
+                "- 1 current-taxonomy, non-rejected observations have judge records; 1 have a two-judge mean CL,",
                 report,
             )
             self.assertIn(
@@ -547,6 +550,7 @@ class ObservationWorkflowTests(unittest.TestCase):
             result, gateway = self.score(connection, evidence_id)
             self.assertEqual(gateway.call_count, 2)
             self.assertEqual(result.challenge_level, 5)
+            self.assertEqual(result.mean_challenge_level, 5.0)
             self.assertEqual(result.judge_agreement, 1)
             self.assertFalse(result.needs_audit)
 
@@ -592,6 +596,7 @@ class ObservationWorkflowTests(unittest.TestCase):
                 ),
             )
             self.assertIsNone(result.challenge_level)
+            self.assertEqual(result.mean_challenge_level, 7.0)
             self.assertTrue(result.needs_audit)
             self.assertTrue(result.contested)
             rows = connection.execute(
@@ -604,12 +609,49 @@ class ObservationWorkflowTests(unittest.TestCase):
             self.assertEqual([row[0] for row in rows], [5, 9])
             parent = connection.execute(
                 """
-                SELECT challenge_level, evidence_stage, confidence, review_status
+                SELECT challenge_level, mean_challenge_level, evidence_stage,
+                       confidence, review_status
                 FROM observations WHERE id = ?
                 """,
                 (result.observation_id,),
             ).fetchone()
-            self.assertEqual(parent, (None, None, None, "machine"))
+            self.assertEqual(parent, (None, 7.0, None, None, "machine"))
+
+    def test_disagreeing_judges_expose_fractional_mean_and_keep_consensus_null(self) -> None:
+        with connect(self.database) as connection:
+            evidence_id = self.add_accepted_statement(
+                connection,
+                suffix="fractional-mean",
+                published_at="2025-04-12",
+            )
+            result, _ = self.score(
+                connection,
+                evidence_id,
+                judge_answer(),
+                judge_answer(severity="S3"),
+            )
+            self.assertIsNone(result.challenge_level)
+            self.assertEqual(result.mean_challenge_level, 5.5)
+            self.assertTrue(result.needs_audit)
+            observations = list_observations(connection, status="all")
+            self.assertEqual(observations[0]["mean_challenge_level"], 5.5)
+            self.assertEqual(
+                [judge["challenge_level"] for judge in observations[0]["judges"]],
+                [5, 6],
+            )
+            snapshot = create_graph_snapshot(
+                connection,
+                taxonomy_version=TAXONOMY_VERSION,
+            )
+            graph = get_graph_snapshot(connection, snapshot["snapshot_id"])
+            observation_node = next(
+                node for node in graph["nodes"] if node["type"] == "observation"
+            )
+            self.assertEqual(
+                observation_node["attributes"]["mean_challenge_level"],
+                5.5,
+            )
+            self.assertIn("Mean CL 5.5", observation_node["label"])
 
     def test_human_correction_updates_consensus_and_preserves_judge_history(self) -> None:
         with connect(self.database) as connection:

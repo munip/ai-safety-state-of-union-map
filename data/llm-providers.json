@@ -15,7 +15,7 @@
       "base_url": "https://integrate.api.nvidia.com/v1",
       "api_key_env": "NVIDIA_API_KEY",
       "requests_per_minute": 20,
-      "max_tokens": 8192
+      "max_tokens": 16384
     },
     "google": {
       "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",

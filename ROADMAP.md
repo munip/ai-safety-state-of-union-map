@@ -136,9 +136,12 @@ and hash, taxonomy/rubric versions, agreement, and audit state. The cache key
 includes statement, topic, subject model, taxonomy, and rubric; a different
 judge pair requires explicit `--force`, and audited observations cannot be
 overwritten. Different vendors are required and their returned model families
-are verified. Disagreement or judge uncertainty is retained without averaging;
-machine confidence is null and uncalibrated. FCM credentials can be imported
-in-memory from the user's local config, but are never stored here.
+are verified. Disagreement or judge uncertainty is retained in both individual
+answers, and consensus remains null on disagreement. When both judges derive a
+valid CL, their arithmetic mean is stored separately and shown as a provisional
+estimate. Machine confidence is null and uncalibrated.
+FCM credentials can be imported in-memory from the user's local config, but are
+never stored here.
 
 Human observation reviews now support accept, correct, and reject decisions.
 Reviews are append-only; corrections derive CL from the human E/S/P/M labels,
@@ -155,7 +158,10 @@ not accept the evidence statement, and the default explorer excludes unaccepted
 evidence. The explicit baseline exporter can include such observations with a
 provisional label. Failed model calls are recorded without partial judge pairs
 and require an explicit retry. Provider request rates are capped and HTTP 429
-responses honor bounded retry delays. The daily runner scores only after
+responses honor bounded retry delays. When both judges derive a CL, their
+arithmetic mean is stored and shown as a provisional mean judge estimate;
+per-judge E/S/P/M, individual CLs, and the null consensus CL on disagreement
+remain available for audit. The daily runner scores only after
 successful scans and continues report/health generation when scoring fails.
 
 Only a corrected observation on separately accepted, current evidence can be
@@ -197,6 +203,21 @@ three observations were persisted provisionally, but all need audit and have
 null consensus CL because the passages did not support complete, source-aligned
 rubric outputs. No evidence was accepted. The daily scorer now targets the
 current taxonomy so older queued work cannot starve current-version scores.
+
+**Selected current-evidence judges:** `nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b`
+and `nvidia/poolside/laguna-xs-2.1`. These are two distinct model vendors
+served through NVIDIA NIM. When both return valid rubric labels, the explorer
+and reports display their arithmetic mean as a provisional estimate; individual
+labels, the consensus CL, and audit state are retained separately.
+
+**Five-item pilot (completed):** four of five queue items persisted both judges;
+two had a mean CL (3 and 5), and two had no mean because at least one judge
+returned an unstated evidence stage. All four persisted observations require
+audit; one item failed after repair because Laguna's supporting quote was not
+verbatim in the passage. At the original 8,192-token output cap, three items
+ended with `finish_reason=length`. Raising NVIDIA's cap to 16,384 allowed two
+of those items to complete, but did not resolve the quote-validation failure.
+This is not sufficient evidence to launch the full backfill.
 
 Remaining work:
 
@@ -275,11 +296,70 @@ new documents say so and still report coverage and health. A partial or
 unhealthy source cannot look like a successful empty scan. Human score and
 classification evaluation remains a separately deferred review pass.
 
-## Current next steps
+## Current next steps and run commands
 
-1. Continue recording model-release dates only where primary sources state them
-   explicitly; keep publication and release dates distinct.
-2. Verify pilot-topic literature anchors and curate relationship fixtures.
-3. The 100-passage human classification evaluation and human scoring/review
-   pass remain deferred by user request; provisional vendor outputs are not
-   accepted automatically.
+The agreed order is: review the completed five-item pilot; resolve model output
+truncation or other recurring failures; implement a resumable current-taxonomy
+backfill; run it once with the selected Nemotron/Laguna pair; regenerate and
+commit the baseline artifacts; then defer a small human-review sample to a
+separate pass. Neither passage labels nor scores automatically accept evidence.
+The arithmetic mean is the provisional displayed estimate only when both
+judges return valid CLs; it does not replace individual judgments or consensus.
+
+The following commands inspect or run bounded work with the current CLI:
+
+```powershell
+# Inspect classifier failures and judge observations after the pilot completes.
+ai-safety-map classification-list --database data/state.db `
+  --taxonomy data/taxonomy.json --status failed --limit 20
+ai-safety-map observation list --database data/state.db --status all --limit 20
+
+# Bounded classification pilot; repeat only after reviewing each result.
+ai-safety-map classify-pending --database data/state.db `
+  --taxonomy data/taxonomy.json `
+  --model nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b --limit 5
+
+# Bounded score pilot on already queued evidence; this does not enqueue
+# classifications or every historical evidence/topic pair.
+ai-safety-map score-pending --database data/state.db `
+  --taxonomy data/taxonomy.json --limit 5 `
+  --judge nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b `
+  --judge nvidia/poolside/laguna-xs-2.1
+```
+
+**Full-backfill implementation is still pending.** `classify-pending` writes
+passage labels, while `score-pending` processes only rows already in
+`observation_score_queue`; the existing high-water queue helper does not enqueue
+all historical evidence/topic pairs from classifier results. Before any full
+run, add a resumable runner that classifies current evidence, queues every
+eligible classified topic, and scores the current taxonomy in one long-lived
+process so the NVIDIA 20-requests-per-minute limiter remains effective. It must
+preserve failed rows for explicit retry, report progress, and never accept
+evidence automatically. At the end of the pilot, the database had 4,635 pending
+passage classifications and 544 pending current-taxonomy scores; the current
+score queue had one failed and six scored rows (three prior to the pilot).
+Recheck before starting.
+
+Pending scoring work is gated on reviewing the pilot and correcting any
+prompt/provider issue that can materially improve usable output. Then implement
+and test the resumable runner, conduct a small follow-up yield check, and only
+then decide whether the full run is justified. If the pair remains unreliable,
+compare a different free open-weight route before a multi-hour production run.
+
+After the runner completes and queue/failure counts are reviewed, regenerate
+the provisional baseline, explorer, and graph snapshot:
+
+```powershell
+ai-safety-map baseline-report --database data/state.db `
+  --taxonomy data/taxonomy.json `
+  --coverage-manifest data/expected-documents.json `
+  --output docs/reports/baseline.md `
+  --explorer-output docs/reports/baseline-explorer.html
+```
+
+The dated report is generated automatically. Inspect the report's coverage and
+audit counts, the explorer's mean/individual/consensus labels, and graph
+snapshot before committing these artifacts. The human scoring/classification
+review sample remains deferred; the 100-passage gold-set target, literature
+anchor verification, relationship fixtures, and explicit model-release dates
+also remain outstanding.

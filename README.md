@@ -135,9 +135,18 @@ with two distinct open-weight model vendors. It persists the
 individual validated answers, source locator/hash, returned model identities,
 rubric and prompt versions, calibration-example-set version, agreement, and
 audit flags in SQLite. Disagreements retain both
-answers and have no consensus score; machine confidence remains null and
-uncalibrated. The rubric is `cl_v1` (0–9 plus null), distinct from the existing
-1–5 reviewer-urgency scale.
+answers and leave the consensus CL null. When both judges return a valid CL,
+their mean is shown as a separate, potentially fractional provisional estimate;
+both individual scores and audit flags remain visible. Machine confidence
+remains null and uncalibrated. The rubric is `cl_v1` (0–9 plus null), distinct
+from the existing 1–5 reviewer-urgency scale.
+
+The selected NIM judge pair for the current-evidence pilot is Nemotron
+(`nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b`) and Laguna
+(`nvidia/poolside/laguna-xs-2.1`). The pilot status, exact bounded commands,
+remaining full-backfill implementation, and report-generation steps are tracked
+in [ROADMAP.md](./ROADMAP.md). Do not treat the bounded `score-pending` command
+as a full historical backfill: it scores only evidence already in its queue.
 
 ```powershell
 ai-safety-map evidence list --status accepted

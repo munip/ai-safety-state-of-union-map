@@ -56,6 +56,7 @@ def infer_open_weight_vendor(model_id: str) -> str | None:
     for marker, vendor in (
         ("gpt-oss", "openai"),
         ("nemotron", "nvidia"),
+        ("poolside", "poolside"),
         ("gemma", "google"),
         ("llama", "meta"),
         ("qwen", "alibaba"),

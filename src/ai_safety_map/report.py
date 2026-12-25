@@ -183,7 +183,8 @@ def render_report(
     score_rows = connection.execute(
         f"""
         SELECT o.sub_area_id, o.stream, o.published_at, o.challenge_level,
-               o.review_status, o.needs_audit, es.review_status, a.title,
+               o.mean_challenge_level, o.review_status, o.needs_audit,
+               es.review_status, a.title,
                a.canonical_url, a.url, o.summary
         FROM observations AS o
         JOIN evidence_statements AS es ON es.id = o.evidence_statement_id
@@ -213,19 +214,31 @@ def render_report(
             """,
             (*score_parameters, latest_taxonomy[0]),
         ).fetchone()[0]
-    provisional_scores = sum(1 for row in score_rows if row[6] == "candidate")
-    needs_audit_count = sum(1 for row in score_rows if row[5])
+    provisional_scores = sum(1 for row in score_rows if row[7] == "candidate")
+    needs_audit_count = sum(1 for row in score_rows if row[6])
+    mean_score_count = sum(
+        1
+        for row in score_rows
+        if row[4] is not None and row[5] != "audited_corrected"
+    )
     topic_stream_counts: set[tuple[str, str]] = set()
-    movement_rows: dict[tuple[str, str], list[tuple[str, int]]] = {}
+    movement_rows: dict[tuple[str, str], list[tuple[str, float]]] = {}
     for row in score_rows:
-        topic_id, stream, published_at, challenge_level = row[:4]
-        if challenge_level is not None:
+        topic_id, stream, published_at, challenge_level, mean_score, review_status = row[:6]
+        display_score = (
+            challenge_level
+            if review_status == "audited_corrected" and challenge_level is not None
+            else mean_score
+            if mean_score is not None
+            else challenge_level
+        )
+        if display_score is not None:
             topic_stream_counts.add((topic_id, stream))
-        if published_at and challenge_level is not None:
+        if published_at and display_score is not None:
             movement_rows.setdefault((topic_id, stream), []).append(
-                (published_at, challenge_level)
+                (published_at, float(display_score))
             )
-    movers: list[tuple[int, str, str, str, str]] = []
+    movers: list[tuple[float, str, str, str, str]] = []
     for (topic_id, stream), dated_scores in movement_rows.items():
         dated_scores.sort()
         if len(dated_scores) >= 2:
@@ -395,8 +408,10 @@ def render_report(
     lines.extend(["## Key findings, movers, and gaps", ""])
     if score_rows:
         lines.append(
-            f"- {len(score_rows)} current-taxonomy, non-rejected observations have scores or judge records; "
-            f"{provisional_scores} are linked to candidate evidence and {needs_audit_count} need audit."
+            f"- {len(score_rows)} current-taxonomy, non-rejected observations have judge records; "
+            f"{mean_score_count} have a two-judge mean CL, "
+            f"{provisional_scores} are linked to candidate evidence, and "
+            f"{needs_audit_count} need audit."
         )
     else:
         lines.append("- No current-taxonomy, non-rejected machine observations are available in this report scope.")
@@ -422,13 +437,13 @@ def render_report(
         for delta, topic_id, stream, previous_at, latest_at in increases:
             lines.append(
                 f"- Recent increase: `{topic_id}` / {stream.replace('_', ' ')} "
-                f"+{delta} CL ({previous_at} to {latest_at}); based on two latest dated scores."
+                f"+{delta:g} CL ({previous_at} to {latest_at}); based on the two latest dated observations."
             )
     if decreases:
         for delta, topic_id, stream, previous_at, latest_at in decreases:
             lines.append(
                 f"- Recent decrease: `{topic_id}` / {stream.replace('_', ' ')} "
-                f"{delta} CL ({previous_at} to {latest_at}); based on two latest dated scores."
+                f"{delta:g} CL ({previous_at} to {latest_at}); based on the two latest dated observations."
             )
     if not movers:
         lines.append("- No topic/stream has two dated scores yet, so score movers are not inferred.")

@@ -32,7 +32,8 @@ def write_explorer(
         """
         SELECT o.id, o.evidence_statement_id, o.source_locator, o.sub_area_id, o.stream,
                o.attributed_to, o.subject_model, o.published_at, o.date_quality,
-               o.challenge_level, o.evidence_stage, o.severity, o.prevalence,
+               o.challenge_level, o.mean_challenge_level,
+               o.evidence_stage, o.severity, o.prevalence,
                o.mitigation, o.direction, o.summary, o.quote, o.judge_agreement,
                o.needs_audit, o.contested, o.review_status, o.created_at,
                es.review_status,
@@ -59,7 +60,7 @@ def write_explorer(
     for row in observations:
         (
             observation_id, evidence_id, source_locator, topic_id, stream, attributed_to,
-            subject_model, published_at, date_quality, challenge_level,
+            subject_model, published_at, date_quality, challenge_level, mean_challenge_level,
             evidence_stage, severity, prevalence, mitigation, direction,
             summary, quote, judge_agreement, needs_audit, contested,
             review_status, created_at, evidence_review_status, title, canonical_url, url,
@@ -86,6 +87,7 @@ def write_explorer(
                 "published_at": published_at,
                 "date_quality": date_quality,
                 "challenge_level": challenge_level,
+                "mean_challenge_level": mean_challenge_level,
                 "evidence_stage": evidence_stage,
                 "severity": severity,
                 "prevalence": prevalence,
@@ -180,7 +182,7 @@ a { color: #145a9e; } .empty { color: #5b6570; }
 </head>
 <body>
 <h1>AI Safety Evidence Explorer</h1>
-<p class="muted">Machine-judged evidence observations, separated from urgency assessments. Scores are CL 0-9; confidence is uncalibrated and intentionally not reported.</p>
+<p class="muted">Machine-judged evidence observations, separated from urgency assessments. Individual CLs are 0-9; a displayed mean may be fractional and is not consensus. Confidence is uncalibrated and intentionally not reported.</p>
 <p id="scope-warning" class="muted">__SCOPE__</p>
 <section class="panel controls">
   <label>Topic <select id="topic"></select></label>
@@ -199,7 +201,7 @@ a { color: #145a9e; } .empty { color: #5b6570; }
 </section>
 <section class="panel">
   <h2>Recent score movement</h2>
-  <p class="muted">Change is the difference between the two latest dated, non-rejected machine/human-reviewed observations for this topic and stream. It is descriptive, not a calibrated trend.</p>
+  <p class="muted">When both judges return a CL, the displayed score and movement use their arithmetic mean. Per-judge answers remain visible; any disagreement or uncertainty still requires audit. Change is descriptive, not a calibrated trend.</p>
   <div id="movers" class="ledger"></div>
 </section>
 <section class="panel">
@@ -209,7 +211,7 @@ a { color: #145a9e; } .empty { color: #5b6570; }
     <span class="independent"><i class="dot"></i>Independent observation</span>
   </div>
   <svg id="chart" viewBox="0 0 900 330" role="img" aria-label="Challenge level trend by evidence stream"></svg>
-  <p id="chart-empty" class="empty" hidden>No dated consensus scores for this selection. Undated or disputed records remain in the ledger below.</p>
+  <p id="chart-empty" class="empty" hidden>No dated judge scores for this selection. Undated or unscorable records remain in the ledger below.</p>
 </section>
 <section class="panel">
   <h2>Explicit model-release markers</h2>
@@ -242,6 +244,17 @@ const streamSelect = document.getElementById("stream");
 const yearSelect = document.getElementById("year");
 const svg = document.getElementById("chart");
 const NS = "http://www.w3.org/2000/svg";
+function primaryScore(row) {
+  if (row.review_status === "audited_corrected" && row.challenge_level !== null)
+    return row.challenge_level;
+  return row.mean_challenge_level ?? row.challenge_level;
+}
+function scoreLabel(row) {
+  const score = primaryScore(row);
+  if (score === null) return "No judge score";
+  const formatted = Number.isInteger(score) ? String(score) : score.toFixed(1);
+  return `${row.mean_challenge_level !== null && row.review_status !== "audited_corrected" ? "Mean CL" : "CL"} ${formatted}/9`;
+}
 const years = [...new Set([
   ...observations.map(row => row.published_at && row.published_at.slice(0, 4)),
   ...releases.map(row => row.release_date.slice(0, 4))
@@ -283,8 +296,7 @@ function addRow(container, row) {
   const header = element("div");
   header.append(element("strong", `#${row.id} · ${row.title}`));
   header.append(document.createTextNode(" "));
-  const score = row.challenge_level === null ? "No consensus score" : `CL ${row.challenge_level}/9`;
-  header.append(element("span", score, "badge"));
+  header.append(element("span", scoreLabel(row), "badge"));
   if (row.contested) header.append(element("span", "Contested", "badge alert"));
   if (row.needs_audit) header.append(element("span", "Audit required", "badge alert"));
   if (row.evidence_review_status !== "accepted")
@@ -320,7 +332,7 @@ function addRow(container, row) {
 function drawChart(rows) {
   svg.replaceChildren();
   const dated = rows.filter(row => row.review_status !== "rejected" &&
-    row.published_at && row.challenge_level !== null &&
+    row.published_at && primaryScore(row) !== null &&
     Number.isFinite(Date.parse(row.published_at)));
   document.getElementById("chart-empty").hidden = dated.length > 0;
   const left = 58, right = 875, top = 18, bottom = 280;
@@ -341,12 +353,13 @@ function drawChart(rows) {
   for (const row of dated) {
     const circle = document.createElementNS(NS, "circle");
     const x = min === max ? (left + right) / 2 : left + (Date.parse(row.published_at) - min) / (max - min) * (right - left);
-    const y = bottom - row.challenge_level / 9 * (bottom - top);
+    const score = primaryScore(row);
+    const y = bottom - score / 9 * (bottom - top);
     circle.setAttribute("cx", x); circle.setAttribute("cy", y);
     circle.setAttribute("r", row.needs_audit ? 7 : 5);
     circle.setAttribute("class", row.stream === "frontier_claim" ? "frontier" : "independent");
     const title = document.createElementNS(NS, "title");
-    title.textContent = `${row.published_at} · CL ${row.challenge_level} · ${row.title}`;
+    title.textContent = `${row.published_at} · ${scoreLabel(row)} · ${row.title}`;
     circle.append(title); svg.append(circle);
   }
   const first = new Date(min).toISOString().slice(0, 10);
@@ -386,11 +399,11 @@ function render() {
     const count = topicRows.filter(row => row.stream === stream && row.review_status !== "rejected").length;
     gaps.append(element("p", `${label}: ${count}${count ? "" : " — no scored observations in this export"}`, count ? "meta" : "empty"));
   }
-  const scored = activeRows.filter(row => row.challenge_level !== null && row.published_at)
+  const scored = activeRows.filter(row => primaryScore(row) !== null && row.published_at)
     .sort((a, b) => a.published_at.localeCompare(b.published_at) || a.id - b.id);
   if (scored.length >= 2) {
     const previous = scored[scored.length - 2], latest = scored[scored.length - 1];
-    const delta = latest.challenge_level - previous.challenge_level;
+    const delta = primaryScore(latest) - primaryScore(previous);
     movers.append(element("p",
       `${latest.stream.replaceAll("_", " ")}: ${delta > 0 ? "+" : ""}${delta} CL (${previous.published_at.slice(0, 10)} → ${latest.published_at.slice(0, 10)})`,
       "meta"));
