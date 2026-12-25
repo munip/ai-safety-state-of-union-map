@@ -8,6 +8,36 @@
       "scope": "Research and alignment posts listed since July 2023; the index's external dataset folder is not counted as an article."
     },
     {
+      "source_id": "anthropic-responsible-scaling-policy",
+      "expected_count": 15,
+      "index_url": "https://www.anthropic.com/responsible-scaling-policy",
+      "scope": "Current RSP versions; count baseline is a minimum and excludes model cards routed to the system-card source."
+    },
+    {
+      "source_id": "metr-blog",
+      "expected_count": 32,
+      "index_url": "https://metr.org/research/",
+      "scope": "Current dated METR research posts discovered by the configured blog index; does not claim coverage of separate evaluation-report hosts."
+    },
+    {
+      "source_id": "redwood-blog",
+      "expected_count": 152,
+      "index_url": "https://www.redwoodresearch.org/blog",
+      "scope": "Current Redwood blog index; count baseline is a minimum and the link cap is set above the observed index size."
+    },
+    {
+      "source_id": "openai-safety-alignment",
+      "expected_count": 26,
+      "index_url": "https://openai.com/safety-alignment/",
+      "scope": "Current articles found by the configured OpenAI Safety & Alignment index; count baseline is a minimum."
+    },
+    {
+      "source_id": "redwood-research",
+      "expected_count": 2,
+      "index_url": "https://www.redwoodresearch.org/research",
+      "scope": "Current Redwood research pages discovered by the configured index; count baseline is a minimum."
+    },
+    {
       "source_id": "anthropic-system-cards",
       "expected_urls": [
         "https://www.anthropic.com/document/claude-opus-5-6-sonnet-5-6-system-card",
