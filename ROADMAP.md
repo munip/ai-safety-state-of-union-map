@@ -116,7 +116,11 @@ Neither model output is accepted evidence or a reviewed topic tag. Broader
 literature-anchor verification and the 100 human-labeled cases remain
 outstanding; the latter is deferred per the user's instruction. Production
 classification processes a bounded resumable queue and keeps failed calls
-visible for explicit retry.
+visible for explicit retry. Passage classification now supports up to five
+concurrent model requests (`classify-pending --workers 5`); SQLite updates
+remain serialized in the main thread, and the shared per-process provider
+limiter continues to throttle request starts. A single invocation remains
+bounded to 50 passages; the complete queue-draining backfill is still pending.
 
 **Production refresh (2026-12-25):** the taxonomy 1.2.0 scan processed 339
 records and 4,646 statement candidates with zero source failures. All eight
@@ -317,7 +321,8 @@ ai-safety-map observation list --database data/state.db --status all --limit 20
 # Bounded classification pilot; repeat only after reviewing each result.
 ai-safety-map classify-pending --database data/state.db `
   --taxonomy data/taxonomy.json `
-  --model nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b --limit 5
+  --model nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b `
+  --limit 5 --workers 5
 
 # Bounded score pilot on already queued evidence; this does not enqueue
 # classifications or every historical evidence/topic pair.

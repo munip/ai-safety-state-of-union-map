@@ -240,6 +240,12 @@ def build_parser() -> argparse.ArgumentParser:
     classify_pending.add_argument("--providers", type=Path, default=Path("data/llm-providers.json"))
     classify_pending.add_argument("--model", required=True, help="Provider/model spec")
     classify_pending.add_argument("--limit", type=int, default=10)
+    classify_pending.add_argument(
+        "--workers",
+        type=int,
+        default=5,
+        help="Concurrent passage requests (1-5); provider RPM limits still apply",
+    )
     classify_pending.add_argument("--retry-failed", action="store_true")
     classification_list = subparsers.add_parser(
         "classification-list",
@@ -739,6 +745,7 @@ def main() -> int:
                     providers_path=args.providers,
                     limit=args.limit,
                     retry_failed=args.retry_failed,
+                    workers=args.workers,
                 )
             print(json.dumps(result, ensure_ascii=False, indent=2))
             return 1 if result["failed"] else 0

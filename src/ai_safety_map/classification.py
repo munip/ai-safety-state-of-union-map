@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from typing import Any
 
@@ -176,9 +177,12 @@ def classify_pending_passages(
     providers_path: Path,
     limit: int = 10,
     retry_failed: bool = False,
+    workers: int = 1,
 ) -> dict[str, int]:
     if not 1 <= limit <= 50:
         raise ValueError("Classification limit must be between 1 and 50.")
+    if not 1 <= workers <= 5:
+        raise ValueError("Classification workers must be between 1 and 5.")
     split_model_spec(model_spec)
     taxonomy_ids = {str(topic["id"]) for topic in taxonomy}
     if not taxonomy_ids:
@@ -219,62 +223,81 @@ def classify_pending_passages(
     ).fetchall()
 
     classified = failed = unclassified = novel_suggestions = 0
-    for row_id, evidence_id, source_hash, passage, title in rows:
-        with connection:
-            connection.execute(
-                """
-                UPDATE passage_classifications
-                SET attempts = attempts + 1, updated_at = CURRENT_TIMESTAMP
-                WHERE id = ?
-                """,
-                (row_id,),
-            )
+    with connection:
+        connection.executemany(
+            """
+            UPDATE passage_classifications
+            SET attempts = attempts + 1, updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+            """,
+            [(row[0],) for row in rows],
+        )
+
+    def classify(
+        row: tuple[Any, ...],
+    ) -> tuple[
+        tuple[Any, ...],
+        dict[str, Any] | None,
+        str | None,
+        str | None,
+    ]:
         try:
             result, returned_model = classify_passage(
-                title=title,
-                passage=passage,
+                title=row[4],
+                passage=row[3],
                 taxonomy=taxonomy,
                 model_spec=model_spec,
                 providers_path=providers_path,
             )
+            return row, result, returned_model, None
         except (OSError, ValueError, RuntimeError) as error:
+            return row, None, None, str(error)
+
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        futures = [executor.submit(classify, row) for row in rows]
+        for future in as_completed(futures):
+            row, result, returned_model, error = future.result()
+            row_id, evidence_id, source_hash = row[:3]
+            if error is not None:
+                with connection:
+                    connection.execute(
+                        """
+                        UPDATE passage_classifications
+                        SET status = 'failed', provider_model = ?, last_error = ?,
+                            updated_at = CURRENT_TIMESTAMP
+                        WHERE id = ?
+                        """,
+                        (model_spec, error, row_id),
+                    )
+                failed += 1
+                continue
+
+            if result is None or returned_model is None:
+                raise RuntimeError("Classification worker returned no result or model.")
+            topics = result["topics"]
+            novel_topics = result["novel_topics"]
             with connection:
                 connection.execute(
                     """
                     UPDATE passage_classifications
-                    SET status = 'failed', provider_model = ?, last_error = ?,
+                    SET status = 'classified', provider_model = ?, returned_model = ?,
+                        topics_json = ?, novel_topics_json = ?, last_error = NULL,
                         updated_at = CURRENT_TIMESTAMP
-                    WHERE id = ?
+                    WHERE id = ? AND evidence_statement_id = ? AND source_hash = ?
                     """,
-                    (model_spec, str(error), row_id),
+                    (
+                        model_spec,
+                        returned_model,
+                        json.dumps(topics, ensure_ascii=False),
+                        json.dumps(novel_topics, ensure_ascii=False),
+                        row_id,
+                        evidence_id,
+                        source_hash,
+                    ),
                 )
-            failed += 1
-            continue
-
-        topics = result["topics"]
-        novel_topics = result["novel_topics"]
-        with connection:
-            connection.execute(
-                """
-                UPDATE passage_classifications
-                SET status = 'classified', provider_model = ?, returned_model = ?,
-                    topics_json = ?, novel_topics_json = ?, last_error = NULL,
-                    updated_at = CURRENT_TIMESTAMP
-                WHERE id = ? AND evidence_statement_id = ? AND source_hash = ?
-                """,
-                (
-                    model_spec,
-                    returned_model,
-                    json.dumps(topics, ensure_ascii=False),
-                    json.dumps(novel_topics, ensure_ascii=False),
-                    row_id,
-                    evidence_id,
-                    source_hash,
-                ),
-            )
-        classified += 1
-        unclassified += int(not topics and not novel_topics)
-        novel_suggestions += len(novel_topics)
+            classified += 1
+            unclassified += int(not topics and not novel_topics)
+            novel_suggestions += len(novel_topics)
     return {
         "queued": queued,
         "classified": classified,

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import threading
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -172,6 +173,63 @@ class PassageClassificationTests(unittest.TestCase):
                     content,
                     taxonomy_ids={"monitoring"},
                 )
+
+    def test_pending_passages_can_be_classified_concurrently(self) -> None:
+        valid_response = json.dumps(
+            {
+                "topics": [{"id": "monitoring", "reason": "It reports monitor failures."}],
+                "novel_topics": [],
+            }
+        )
+        with connect(self.database) as connection:
+            for index in range(1, 3):
+                connection.execute(
+                    """
+                    INSERT INTO evidence_statements (
+                        article_url, source_hash, statement_type, statement_text,
+                        char_start, char_end, evidence_stream, taxonomy_version,
+                        extraction_method
+                    ) VALUES (?, 'source-hash', 'observed_measurement', ?, ?, ?, ?,
+                              ?, 'test')
+                    """,
+                    (
+                        "https://example.org/monitoring-study",
+                        PASSAGE,
+                        index * len(PASSAGE),
+                        (index + 1) * len(PASSAGE),
+                        "independent_observation",
+                        TAXONOMY_VERSION,
+                    ),
+                )
+            simultaneous_requests = threading.Barrier(3)
+
+            def classify_request(*_args, **_kwargs):
+                simultaneous_requests.wait(timeout=5)
+                return valid_response, "example-model"
+
+            with patch(
+                "ai_safety_map.classification.chat_completion",
+                side_effect=classify_request,
+            ):
+                result = classify_pending_passages(
+                    connection,
+                    taxonomy_version=TAXONOMY_VERSION,
+                    taxonomy=[TOPIC],
+                    model_spec="groq/example-model",
+                    providers_path=Path("providers.json"),
+                    limit=3,
+                    workers=3,
+                )
+
+            self.assertEqual(result["classified"], 3)
+            self.assertEqual(result["failed"], 0)
+            statuses = connection.execute(
+                """
+                SELECT status, COUNT(*) FROM passage_classifications
+                GROUP BY status
+                """
+            ).fetchall()
+            self.assertEqual(statuses, [("classified", 3)])
 
     def test_gap_analysis_probe_phrases_match_taxonomy_topics(self) -> None:
         _, taxonomy = load_taxonomy(Path("data/taxonomy.json"))

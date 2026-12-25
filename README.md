@@ -103,6 +103,8 @@ retry:
 
 ```powershell
 ai-safety-map classify-pending --model groq/qwen/qwen3.8-27b --limit 10
+ai-safety-map classify-pending --model nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b `
+  --limit 50 --workers 5
 ai-safety-map classification-list --status pending
 ai-safety-map classification-list --status classified --novel-only
 ai-safety-map classify-pending --model groq/qwen/qwen3.8-27b `
@@ -111,8 +113,13 @@ ai-safety-map classify-pending --model groq/qwen/qwen3.8-27b `
 
 Novel suggestions and classified passages with no suitable topic can be
 inspected with `--novel-only`; pending and failed items are available through
-the corresponding `--status`. The classifier never creates taxonomy nodes
-automatically. Human evaluation files use this shape:
+the corresponding `--status`. The CLI defaults to five workers; `--workers`
+accepts 1–5 concurrent passages. Provider request-rate limits still apply
+across those workers. The limiter is process-local, so do not run multiple
+classification processes against the same rate-limited provider
+simultaneously. Each invocation processes at most 50 passages; a long-running
+queue-draining command remains pending. The classifier never creates taxonomy
+nodes automatically. Human evaluation files use this shape:
 
 ```json
 [
