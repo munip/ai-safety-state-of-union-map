@@ -337,7 +337,7 @@ process so the NVIDIA 20-requests-per-minute limiter remains effective. It must
 preserve failed rows for explicit retry, report progress, and never accept
 evidence automatically. At the end of the pilot, the database had 4,635 pending
 passage classifications and 544 pending current-taxonomy scores; the current
-score queue had one failed and six scored rows (three prior to the pilot).
+score queue had one failed and seven scored rows (three prior to the pilot).
 Recheck before starting.
 
 Pending scoring work is gated on reviewing the pilot and correcting any
