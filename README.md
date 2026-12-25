@@ -302,11 +302,19 @@ ai-safety-map health --database data/state.db
 
 Network fetches keep the one-request-per-second per-host limit and retry transient network failures, HTTP 429 responses, and server errors up to three attempts. A scan continues to later sources after a known per-source failure, records the error, and exits nonzero; failed sources do not advance their checkpoints. Inspect `health` and the report's collection-wide health/change sections before treating a run as complete. Successful sources reset their consecutive-failure count.
 
-On Windows, `scripts/run_daily.ps1` runs a scan, scores a capped batch after a
-successful scan, writes reports, displays health, and appends a transcript under
-the ignored `logs/` directory. Scoring failure does not prevent report/health
-generation, but makes the script exit nonzero. To schedule it, create a daily
-task in Windows Task Scheduler with:
+On Windows, `scripts/run_daily.ps1` runs a scan, then bounded classification,
+relationship extraction, and scoring batches. It writes current and dated
+findings reports plus the provisional baseline report/explorer under
+`docs/reports/`, persists a reproducible graph snapshot, and checks source
+health; it appends a transcript under the ignored `logs/` directory. Each
+machine queue is resumable, and failures remain visible in SQLite. The configured
+remote gateways are rate-limited and HTTP 429 responses honor retry delays.
+Score batches target the current taxonomy version; pending work from older
+versions remains visible as historical queue state rather than blocking current
+scores.
+Processing failure does not prevent report/health generation, but makes the
+script exit nonzero. To schedule it, create a daily task in Windows Task
+Scheduler with:
 
 - **Program:** `powershell.exe`
 - **Arguments:** `-NoProfile -File "C:\path\to\AISafetyClaimsMap\scripts\run_daily.ps1"`
@@ -315,6 +323,21 @@ task in Windows Task Scheduler with:
 Review the source terms, machine availability, account permissions, and your organization's PowerShell execution policy before enabling a task. The repository does not create or activate a scheduled task automatically. No external notification credentials are required; failures and pending review counts are printed and included in generated reports.
 
 The current taxonomy version and change procedure are recorded in [docs/taxonomy-changelog.md](docs/taxonomy-changelog.md). The extractor evaluation command remains a small regression check, not a production accuracy guarantee.
+
+Generate a one-off, clearly labeled machine-only baseline without changing
+evidence acceptance or observation review status:
+
+```powershell
+ai-safety-map baseline-report `
+  --database data/state.db `
+  --output docs/reports/baseline.md `
+  --explorer-output docs/reports/baseline-explorer.html
+```
+
+The baseline command also persists a graph snapshot in SQLite. The default
+`explorer` remains acceptance-gated; use `--include-provisional` only for an
+explicit machine-only view. `extract-relationships` creates source-quoted
+provisional candidates separately from the reviewed relationship ledger.
 
 ## Development
 

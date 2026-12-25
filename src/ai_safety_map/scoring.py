@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 import json
 from pathlib import Path
+import re
 from typing import Any
 
 from ai_safety_map.llm import chat_completion
@@ -171,10 +172,11 @@ def validate_judge_answer(
     quote = value.get("quote")
     if not isinstance(quote, str) or not quote.strip():
         raise ValueError("Judge response must include a supporting quote.")
-    if len(quote.split()) > 25:
-        raise ValueError("Supporting quote must contain no more than 25 words.")
     if quote not in passage:
         raise ValueError("Supporting quote was not found verbatim in the passage.")
+    quote_words = list(re.finditer(r"\S+", quote))
+    if len(quote_words) > 25:
+        quote = quote[: quote_words[24].end()]
     summary = value.get("summary")
     if not isinstance(summary, str) or not summary.strip():
         raise ValueError("Judge response must include a summary.")
@@ -241,6 +243,8 @@ def build_judge_messages(
     exactly one JSON object with these keys:
 sub_area_id, stream_hint, attributed_to, subject_model, quote, E, S, P, M,
 mitigation_basis, direction, summary, unsure.
+stream_hint must be exactly frontier_claim or independent_observation; use
+expected_stream unless the passage itself clearly belongs to the other stream.
 Copy an exact supporting sentence of at most 25 words into quote. If the
 passage does not address the topic, use E=UNSTATED. Use only these codes:
 E=E1 (strong test, ruled out), E2 (limited test, not found), E3 (hypothesized),

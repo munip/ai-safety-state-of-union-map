@@ -30,6 +30,11 @@ from ai_safety_map.evidence import (
     save_statement_candidates,
 )
 from ai_safety_map.explorer import write_explorer
+from ai_safety_map.graph import (
+    create_graph_snapshot,
+    get_graph_snapshot,
+    list_graph_snapshots,
+)
 from ai_safety_map.golden import evaluate_golden_set, load_golden_set
 from ai_safety_map.ingest import load_json, scan_source, validate_sources
 from ai_safety_map.llm import chat_completion, split_model_spec
@@ -45,6 +50,10 @@ from ai_safety_map.observations import (
     score_evidence_statement,
 )
 from ai_safety_map.report import write_report
+from ai_safety_map.relationship_extraction import (
+    extract_pending_relationships,
+    list_relationship_extraction_results,
+)
 from ai_safety_map.review import apply_review, list_reviews
 from ai_safety_map.scoring import build_judge_messages, parse_judge_response
 from ai_safety_map.relationships import (
@@ -79,6 +88,8 @@ DEFAULT_EVALUATION_SET = Path("data/evidence-evaluation.json")
 DEFAULT_GOLDEN_SET = Path("data/golden-set.json")
 DEFAULT_EXPLORER = Path("reports/explorer.html")
 DEFAULT_COVERAGE_MANIFEST = Path("data/expected-documents.json")
+DEFAULT_BASELINE_REPORT = Path("docs/reports/baseline.md")
+DEFAULT_BASELINE_EXPLORER = Path("docs/reports/baseline-explorer.html")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -130,6 +141,7 @@ def build_parser() -> argparse.ArgumentParser:
         help="Score a capped batch of new evidence candidates provisionally",
     )
     score_pending.add_argument("--database", type=Path, default=DEFAULT_DB)
+    score_pending.add_argument("--taxonomy", type=Path, default=DEFAULT_TAXONOMY)
     score_pending.add_argument("--providers", type=Path, default=Path("data/llm-providers.json"))
     score_pending.add_argument("--limit", type=int, default=10)
     score_pending.add_argument("--retry-failed", action="store_true")
@@ -261,6 +273,58 @@ def build_parser() -> argparse.ArgumentParser:
     explorer.add_argument("--database", type=Path, default=DEFAULT_DB)
     explorer.add_argument("--taxonomy", type=Path, default=DEFAULT_TAXONOMY)
     explorer.add_argument("--output", type=Path, default=DEFAULT_EXPLORER)
+    explorer.add_argument(
+        "--include-provisional",
+        action="store_true",
+        help="Include machine observations linked to candidate evidence statements",
+    )
+    graph_snapshot = subparsers.add_parser(
+        "graph-snapshot",
+        help="Create or list reproducible SQLite-backed graph projections",
+    )
+    graph_commands = graph_snapshot.add_subparsers(
+        dest="graph_command",
+        required=True,
+    )
+    graph_create = graph_commands.add_parser("create", help="Persist a graph snapshot")
+    graph_create.add_argument("--database", type=Path, default=DEFAULT_DB)
+    graph_create.add_argument("--taxonomy", type=Path, default=DEFAULT_TAXONOMY)
+    graph_create.add_argument("--since", help="Optional inclusive YYYY-MM-DD start")
+    graph_create.add_argument("--until", help="Optional inclusive YYYY-MM-DD end")
+    graph_list = graph_commands.add_parser("list", help="List persisted graph snapshots")
+    graph_list.add_argument("--database", type=Path, default=DEFAULT_DB)
+    graph_show = graph_commands.add_parser(
+        "show",
+        help="Read a persisted snapshot's nodes and edges",
+    )
+    graph_show.add_argument("--database", type=Path, default=DEFAULT_DB)
+    graph_show.add_argument("--id", type=int, required=True)
+    relationship_extract = subparsers.add_parser(
+        "extract-relationships",
+        help="Extract bounded, source-quoted provisional relationships from classified passages",
+    )
+    relationship_extract.add_argument("--database", type=Path, default=DEFAULT_DB)
+    relationship_extract.add_argument("--taxonomy", type=Path, default=DEFAULT_TAXONOMY)
+    relationship_extract.add_argument(
+        "--providers",
+        type=Path,
+        default=Path("data/llm-providers.json"),
+    )
+    relationship_extract.add_argument("--model", required=True)
+    relationship_extract.add_argument("--limit", type=int, default=10)
+    relationship_extract.add_argument("--retry-failed", action="store_true")
+    relationship_candidates = subparsers.add_parser(
+        "relationship-candidates",
+        help="Inspect machine-extracted provisional relationship candidates",
+    )
+    relationship_candidates.add_argument("--database", type=Path, default=DEFAULT_DB)
+    relationship_candidates.add_argument("--taxonomy", type=Path, default=DEFAULT_TAXONOMY)
+    relationship_candidates.add_argument(
+        "--status",
+        choices=["all", "pending", "failed", "no_relation", "provisional", "stale"],
+        default="all",
+    )
+    relationship_candidates.add_argument("--limit", type=int, default=50)
     scan = subparsers.add_parser("scan", help="Fetch configured article indexes and store candidates")
     scan.add_argument("--database", type=Path, default=DEFAULT_DB)
     scan.add_argument("--sources", type=Path, default=DEFAULT_SOURCES)
@@ -281,6 +345,11 @@ def build_parser() -> argparse.ArgumentParser:
     report.add_argument("--database", type=Path, default=DEFAULT_DB)
     report.add_argument("--output", type=Path, default=DEFAULT_REPORT)
     report.add_argument("--dated-output", type=Path)
+    report.add_argument(
+        "--coverage-manifest",
+        type=Path,
+        default=DEFAULT_COVERAGE_MANIFEST,
+    )
     report.add_argument("--topic")
     report.add_argument(
         "--stream",
@@ -290,6 +359,26 @@ def build_parser() -> argparse.ArgumentParser:
     report.add_argument("--model")
     report.add_argument("--since", help="Include publication dates on or after YYYY-MM-DD")
     report.add_argument("--until", help="Include publication dates on or before YYYY-MM-DD")
+    baseline = subparsers.add_parser(
+        "baseline-report",
+        help="Generate a provisional machine-only report, explorer, and graph snapshot",
+    )
+    baseline.add_argument("--database", type=Path, default=DEFAULT_DB)
+    baseline.add_argument("--taxonomy", type=Path, default=DEFAULT_TAXONOMY)
+    baseline.add_argument(
+        "--coverage-manifest",
+        type=Path,
+        default=DEFAULT_COVERAGE_MANIFEST,
+    )
+    baseline.add_argument("--output", type=Path, default=DEFAULT_BASELINE_REPORT)
+    baseline.add_argument("--dated-output", type=Path)
+    baseline.add_argument(
+        "--explorer-output",
+        type=Path,
+        default=DEFAULT_BASELINE_EXPLORER,
+    )
+    baseline.add_argument("--since", help="Optional inclusive YYYY-MM-DD graph window")
+    baseline.add_argument("--until", help="Optional inclusive YYYY-MM-DD graph window")
     review = subparsers.add_parser("review", help="Review automated topic candidates")
     review_commands = review.add_subparsers(dest="review_command", required=True)
     queue = review_commands.add_parser("list", help="List candidates or reviewed topic tags")
@@ -613,13 +702,22 @@ def main() -> int:
             print(json.dumps(observation_result_json(result), indent=2))
             return 0
         if args.command == "score-pending":
+            taxonomy_version, taxonomy = load_taxonomy(args.taxonomy)
+            taxonomy_document = load_json(args.taxonomy)
+            effective_date = (
+                taxonomy_document.get("effective_date")
+                if isinstance(taxonomy_document, dict)
+                else None
+            )
             with connect(args.database) as connection:
+                save_taxonomy(connection, taxonomy_version, taxonomy, effective_date)
                 result = score_pending_evidence(
                     connection,
                     limit=args.limit,
                     judge_specs=args.judge,
                     providers_path=args.providers,
                     retry_failed=args.retry_failed,
+                    taxonomy_version=taxonomy_version,
                 )
             print(json.dumps(result, ensure_ascii=False, indent=2))
             return 1 if result["failed"] else 0
@@ -721,8 +819,59 @@ def main() -> int:
                     connection,
                     args.output,
                     taxonomy_version=taxonomy_version,
+                    include_provisional=args.include_provisional,
                 )
             print(f"Wrote {count} observations to {args.output}.")
+            return 0
+        if args.command == "graph-snapshot":
+            if args.graph_command == "create":
+                taxonomy_version, taxonomy = load_taxonomy(args.taxonomy)
+                taxonomy_document = load_json(args.taxonomy)
+                effective_date = (
+                    taxonomy_document.get("effective_date")
+                    if isinstance(taxonomy_document, dict)
+                    else None
+                )
+                with connect(args.database) as connection:
+                    save_taxonomy(connection, taxonomy_version, taxonomy, effective_date)
+                    result = create_graph_snapshot(
+                        connection,
+                        taxonomy_version=taxonomy_version,
+                        window_start=args.since,
+                        window_end=args.until,
+                    )
+            else:
+                with connect(args.database) as connection:
+                    result = (
+                        list_graph_snapshots(connection)
+                        if args.graph_command == "list"
+                        else get_graph_snapshot(connection, args.id)
+                    )
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 0
+        if args.command == "extract-relationships":
+            taxonomy_version, _ = load_taxonomy(args.taxonomy)
+            with connect(args.database) as connection:
+                result = extract_pending_relationships(
+                    connection,
+                    taxonomy_version=taxonomy_version,
+                    model_spec=args.model,
+                    providers_path=args.providers,
+                    limit=args.limit,
+                    retry_failed=args.retry_failed,
+                )
+            print(json.dumps(result, ensure_ascii=False, indent=2))
+            return 1 if result["failed"] else 0
+        if args.command == "relationship-candidates":
+            taxonomy_version, _ = load_taxonomy(args.taxonomy)
+            with connect(args.database) as connection:
+                result = list_relationship_extraction_results(
+                    connection,
+                    taxonomy_version=taxonomy_version,
+                    status=args.status,
+                    limit=args.limit,
+                )
+            print(json.dumps(result, ensure_ascii=False, indent=2))
             return 0
         if args.command == "scan":
             sources = validate_sources(load_json(args.sources))
@@ -848,14 +997,78 @@ def main() -> int:
                 until=args.until,
             )
             filters.validate()
+            coverage_manifest = load_coverage_manifest(args.coverage_manifest)
             dated_output = args.dated_output or args.output.with_name(
                 f"{date.today().isoformat()}.md"
             )
             with connect(args.database) as connection:
-                write_report(connection, args.output, filters)
+                write_report(
+                    connection,
+                    args.output,
+                    filters,
+                    coverage_manifest,
+                )
                 if dated_output != args.output:
-                    write_report(connection, dated_output, filters)
+                    write_report(
+                        connection,
+                        dated_output,
+                        filters,
+                        coverage_manifest,
+                    )
             print(f"Wrote report to {args.output} and dated report to {dated_output}.")
+            return 0
+        if args.command == "baseline-report":
+            taxonomy_version, taxonomy = load_taxonomy(args.taxonomy)
+            taxonomy_document = load_json(args.taxonomy)
+            effective_date = (
+                taxonomy_document.get("effective_date")
+                if isinstance(taxonomy_document, dict)
+                else None
+            )
+            coverage_manifest = load_coverage_manifest(args.coverage_manifest)
+            dated_output = args.dated_output or args.output.with_name(
+                f"{date.today().isoformat()}-baseline.md"
+            )
+            with connect(args.database) as connection:
+                save_taxonomy(connection, taxonomy_version, taxonomy, effective_date)
+                write_report(
+                    connection,
+                    args.output,
+                    coverage_manifest=coverage_manifest,
+                    provisional_baseline=True,
+                )
+                if dated_output != args.output:
+                    write_report(
+                        connection,
+                        dated_output,
+                        coverage_manifest=coverage_manifest,
+                        provisional_baseline=True,
+                    )
+                count = write_explorer(
+                    connection,
+                    args.explorer_output,
+                    taxonomy_version=taxonomy_version,
+                    include_provisional=True,
+                )
+                snapshot = create_graph_snapshot(
+                    connection,
+                    taxonomy_version=taxonomy_version,
+                    window_start=args.since,
+                    window_end=args.until,
+                )
+            print(
+                json.dumps(
+                    {
+                        "report": str(args.output),
+                        "dated_report": str(dated_output),
+                        "explorer": str(args.explorer_output),
+                        "explorer_observations": count,
+                        "graph_snapshot": snapshot,
+                    },
+                    ensure_ascii=False,
+                    indent=2,
+                )
+            )
             return 0
         if args.command == "validate-sources":
             sources = validate_sources(load_json(args.sources))

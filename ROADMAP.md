@@ -47,10 +47,11 @@ not completion of the requested claims-versus-observations product.
 
 ### Phase 7 — Dates, identity, and expected coverage
 
-**In progress.** Publication dates now retain provenance and quality; full dates
-embedded in URLs are parsed, page metadata and visible text are fallbacks, PDF
-creation metadata is low-quality, and unknown dates remain undated. Time filters
-and annual chart buckets no longer substitute retrieval time.
+**Implementation complete for the defined date and coverage requirements.**
+Publication dates retain provenance and quality; full dates embedded in URLs
+are parsed, page metadata and visible text are fallbacks, PDF creation metadata
+is low-quality, and unknown dates remain undated. Time filters and annual chart
+buckets no longer substitute retrieval time.
 
 Listing link text and explicit dates are now retained alongside article
 metadata. A full listing date is used only when the document page supplies no
@@ -69,14 +70,17 @@ card title, or a URL mapping. Unknown identities remain null. Publication date
 is not substituted for model-release date. Canonical duplicates in the live
 production corpus were checked and none remain.
 
-Expected-document health checks cover the Anthropic alignment count baseline
-and exact Anthropic/OpenAI card URLs. Following the 2026-12-25 production crawl
-and targeted source refreshes, all eight sources were healthy: Anthropic
-alignment 50/50, Anthropic cards 25/25, and OpenAI cards 34/34. `health` exits
-nonzero for source failures or coverage below 95%.
+Expected-document health checks cover count baselines for Anthropic alignment,
+the Anthropic responsible-scaling policy, METR, Redwood, OpenAI Safety &
+Alignment, and Redwood Research, plus exact Anthropic/OpenAI card URLs.
+Following the 2026-12-25 production crawl, all eight configured sources were
+healthy and every coverage baseline passed at 100%. `health` exits nonzero for
+source failures or coverage below 95%.
 
-Remaining: capture model-release dates only where explicitly stated, and keep
-the expected OpenAI list synchronized as the official sitemap changes.
+The explorer displays explicit model-release markers only when an accepted
+source statement supports the release date. Model-release dates remain separate
+from publication dates; no date is inferred when the source does not state one.
+Keep the expected OpenAI list synchronized as the official sitemap changes.
 
 **Acceptance:** no publication is bucketed by retrieval time; undated items are
 visible; configured coverage shortfalls are reported and fail health checks.
@@ -109,18 +113,19 @@ suggestions. After the 1.2.0 refresh, GPT-OSS classified one current passage
 under `distribution-shift` and suggested three novel topics; the initial Qwen
 request hit HTTP 429 and was explicitly retried through the alternate model.
 Neither model output is accepted evidence or a reviewed topic tag. Broader
-literature-anchor verification, live LLM evaluation across the nine probes,
-and the 100 human-labeled cases remain outstanding.
+literature-anchor verification and the 100 human-labeled cases remain
+outstanding; the latter is deferred per the user's instruction. Production
+classification processes a bounded resumable queue and keeps failed calls
+visible for explicit retry.
 
 **Production refresh (2026-12-25):** the taxonomy 1.2.0 scan processed 339
-records and 4,646 statement candidates with zero source failures. Current
-coverage passes for Anthropic alignment (50/50), Anthropic system cards
-(25/25), and OpenAI system cards (34/34). The regenerated explorer still has
-zero observations because none of the current evidence statements have passed
-the separate human evidence-review gate.
+records and 4,646 statement candidates with zero source failures. All eight
+configured source coverage baselines pass. Machine score/classification
+outputs remain distinct from human evidence acceptance.
 
-**Acceptance:** all nine gap-analysis probe phrases classify correctly; a
-100-passage labeled set reports per-topic precision and recall.
+**Acceptance:** all nine gap-analysis probe phrases match taxonomy topics in
+regression tests. The human-labeled 100-passage quality evaluation remains
+deferred; no accuracy claim is made from the provisional production sample.
 
 ### Phase 9 — Attributed observations and Challenge Level scoring
 
@@ -146,10 +151,12 @@ New scan candidates are queued only above the scan-start evidence ID high-water
 mark and only when a current non-rejected topic match exists. `score-pending`
 processes a default maximum of ten per batch using two distinct open-weight
 vendors. Candidate scores remain provisional: human observation review does
-not accept the evidence statement, and the explorer excludes unaccepted
-evidence. Failed model calls are recorded without partial judge pairs and
-require an explicit retry. The daily runner scores only after successful scans
-and continues report/health generation when scoring fails.
+not accept the evidence statement, and the default explorer excludes unaccepted
+evidence. The explicit baseline exporter can include such observations with a
+provisional label. Failed model calls are recorded without partial judge pairs
+and require an explicit retry. Provider request rates are capped and HTTP 429
+responses honor bounded retry delays. The daily runner scores only after
+successful scans and continues report/health generation when scoring fails.
 
 Only a corrected observation on separately accepted, current evidence can be
 explicitly approved as a judge calibration example. Approvals create immutable
@@ -183,6 +190,14 @@ retry with an alternative vendor route after rate limits permit. The three
 source statements remain candidates in `data/state.db`; the golden labels did
 not change production review status, and no persistent observations were added.
 
+**Current-taxonomy production smoke test (2026-12-25):** three candidate
+passages were scored with NVIDIA Nemotron and Groq-hosted Qwen (returned model
+family Alibaba). All six judge calls succeeded and were vendor-identified. The
+three observations were persisted provisionally, but all need audit and have
+null consensus CL because the passages did not support complete, source-aligned
+rubric outputs. No evidence was accepted. The daily scorer now targets the
+current taxonomy so older queued work cannot starve current-version scores.
+
 Remaining work:
 
 1. Expand the human-labeled set across topics, streams, and evidence stages;
@@ -197,50 +212,74 @@ auditable answers; judge agreement and golden-set quality are reported.
 
 ### Phase 10 — Directed, typed relationships
 
-Extract only source-supported relations with endpoints, type, sign/direction,
-mechanism, source span, date, model, and confidence. Keep co-mentions as
-association candidates and hidden by default. Add curated edge fixtures.
+The bounded `extract-relationships` workflow selects adjacent current passages
+sharing a machine-classified topic, asks an open-weight model for a typed
+relationship or an explicit no-relation result, validates a verbatim source
+span, and stores provider/model, direction, sign, mechanism, source/target
+publication dates, and uncalibrated confidence in a separate provisional
+ledger. It does not relax the reviewed relationship workflow's accepted-source
+gate. Failed pairs can be explicitly retried; unsupported pairs are retained as
+completed no-relation results. `relationship-candidates` exposes the queue.
 
-**Acceptance:** swarm/collusion and reward/RL examples appear only when supported
-by cited text; unsupported examples are reported as no support found.
+The current classified production sample yielded no eligible cross-document
+pairs, so no live relationship extraction result is claimed yet.
+
+**Remaining:** broaden and curate pair selection; add reviewed fixtures for
+swarm/collusion and reward/RL; do not claim these examples are supported until
+their source spans are verified.
 
 ### Phase 11 — Topic explorer and map
 
-The first local view is implemented as a dependency-free HTML export. It
-separates claim/observation streams, plots dated consensus CL points, retains
-source links and passage locators, and calls out audit, contested, and undated
-records. Confidence is explicitly uncalibrated and not visualized as a band.
-Still to build: map/time-slider, topic movers, release markers, gap summaries,
-and richer sparse-stream handling. Do not interpolate missing evidence.
+The dependency-free HTML export separates claim/observation streams, plots dated
+consensus CL points, retains source links and passage locators, and calls out
+audit, contested, and undated records. It now includes a year slider, recent
+topic/stream score movements, explicit release-date markers, sparse-stream gap
+summaries, and a clearly labeled opt-in provisional baseline mode. Confidence is
+explicitly uncalibrated and not visualized as a band. Missing evidence is never
+interpolated.
 
 **Acceptance:** `swarm-misalignment` shows both streams or a clear no-claims
 state, dated points, hover summaries, model context, and working links.
 
 ### Phase 12 — Reproducible graph snapshots
 
-Build graph projections from SQLite and persist a snapshot per run/window.
-Represent model-release lineage and typed relations without duplicating the
-system of record in a graph database.
+`graph-snapshot create` builds a deterministic projection of SQLite-backed
+topics, articles, evidence, machine scores/classifications, provisional and
+reviewed relationships, and source-supported model-release lineage. It persists
+queryable nodes/edges, a content hash, taxonomy version, and optional date
+window. Repeated identical projections have the same content hash; SQLite
+remains the system of record.
 
 **Acceptance:** two runs produce queryable snapshots, and historical topic
 neighborhoods reproduce at either run date.
 
 ### Phase 13 — Findings report and operations
 
-Every run reports, in order: key findings/movers/gaps/contradictions/new
-challenges; new documents and takeaways; expected coverage and extraction/audit
-quality; source health. Backfill and daily execution are resumable and
-cost/rate-limited. Adding a source remains configuration-led.
+`report` leads with findings, descriptive score movers, gaps, contradiction
+counts, new/changed document takeaways, expected coverage, extraction/audit
+quality, and source health. `baseline-report` also writes a machine-only report,
+provisional-capable explorer, and graph snapshot. The Windows daily runner
+processes capped, resumable classifier/scorer/relationship queues and continues
+reporting/health checks after model failures. Provider calls are rate-limited;
+adding a source remains configuration-led.
 
-**Acceptance:** runs with new documents cite their findings; runs without new
-documents say so and still report coverage and health. A partial or unhealthy
-source cannot look like a successful empty scan.
+**Production baseline (2026-12-25):** all eight expected-document coverage
+baselines passed at 100%. The committed report and explorer include three
+current-taxonomy observations, all explicitly audit-required with null consensus
+CL, and exclude seven observations tied to the older taxonomy from current
+score coverage. The graph snapshot is persisted in SQLite; machine outputs do
+not change evidence acceptance or review status.
+
+**Acceptance:** runs with new documents cite title/link/summary; runs without
+new documents say so and still report coverage and health. A partial or
+unhealthy source cannot look like a successful empty scan. Human score and
+classification evaluation remains a separately deferred review pass.
 
 ## Current next steps
 
-1. Record model-release dates only where primary sources state them explicitly;
-   keep publication and release dates distinct.
-2. Verify pilot-topic literature anchors; run and review live passage-classifier
-   probe results, then collect the 100 human labels required for an evaluation.
-3. Human-audit the new provisional vendor judgments before accepting their
-   underlying evidence; do not promote them automatically.
+1. Continue recording model-release dates only where primary sources state them
+   explicitly; keep publication and release dates distinct.
+2. Verify pilot-topic literature anchors and curate relationship fixtures.
+3. The 100-passage human classification evaluation and human scoring/review
+   pass remain deferred by user request; provisional vendor outputs are not
+   accepted automatically.

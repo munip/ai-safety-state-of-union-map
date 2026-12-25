@@ -14,16 +14,20 @@ def write_explorer(
     output_path: Path,
     *,
     taxonomy_version: str,
+    include_provisional: bool = False,
 ) -> int:
-    topics = connection.execute(
-        """
+    topics = [
+        {"id": row[0], "category": row[1], "description": row[2]}
+        for row in connection.execute(
+            """
         SELECT topic_id, category, description
         FROM taxonomy_topics
         WHERE version = ?
         ORDER BY category, topic_id
         """,
-        (taxonomy_version,),
-    ).fetchall()
+            (taxonomy_version,),
+        )
+    ]
     observations = connection.execute(
         """
         SELECT o.id, o.evidence_statement_id, o.source_locator, o.sub_area_id, o.stream,
@@ -31,6 +35,7 @@ def write_explorer(
                o.challenge_level, o.evidence_stage, o.severity, o.prevalence,
                o.mitigation, o.direction, o.summary, o.quote, o.judge_agreement,
                o.needs_audit, o.contested, o.review_status, o.created_at,
+               es.review_status,
                a.title, a.canonical_url, a.url,
                (SELECT decision FROM observation_reviews r
                 WHERE r.observation_id = o.id ORDER BY r.id DESC LIMIT 1),
@@ -43,11 +48,12 @@ def write_explorer(
         JOIN articles AS a ON a.url = o.article_url
         WHERE o.taxonomy_version = ?
           AND es.is_current = 1 AND a.is_current = 1
-          AND es.review_status = 'accepted'
+          AND es.review_status != 'rejected'
+          AND (? = 1 OR es.review_status = 'accepted')
           AND o.source_hash = a.content_hash
         ORDER BY o.published_at, o.id
         """,
-        (taxonomy_version,),
+        (taxonomy_version, int(include_provisional)),
     ).fetchall()
     data = []
     for row in observations:
@@ -56,7 +62,7 @@ def write_explorer(
             subject_model, published_at, date_quality, challenge_level,
             evidence_stage, severity, prevalence, mitigation, direction,
             summary, quote, judge_agreement, needs_audit, contested,
-            review_status, created_at, title, canonical_url, url,
+            review_status, created_at, evidence_review_status, title, canonical_url, url,
             review_decision, reviewer, review_summary,
         ) = row
         judges = connection.execute(
@@ -91,6 +97,7 @@ def write_explorer(
                 "needs_audit": bool(needs_audit),
                 "contested": bool(contested),
                 "review_status": review_status,
+                "evidence_review_status": evidence_review_status,
                 "created_at": created_at,
                 "title": title,
                 "source_url": canonical_url or url,
@@ -115,6 +122,29 @@ def write_explorer(
                 ],
             }
         )
+
+    release_markers = [
+        {
+            "organization": row[0],
+            "model_name": row[1],
+            "version_label": row[2],
+            "release_date": row[3],
+            "statement": row[4],
+            "source_url": row[5] or row[6],
+        }
+        for row in connection.execute(
+            """
+            SELECT mr.organization, mr.model_name, mr.version_label,
+                   mr.release_date, es.statement_text, a.canonical_url, a.url
+            FROM model_releases AS mr
+            JOIN evidence_statements AS es ON es.id = mr.source_statement_id
+            JOIN articles AS a ON a.url = es.article_url
+            WHERE es.review_status = 'accepted' AND es.is_current = 1
+              AND a.is_current = 1 AND es.source_hash = a.content_hash
+            ORDER BY mr.release_date, mr.organization, mr.model_name
+            """
+        )
+    ]
 
     html = r"""<!doctype html>
 <html lang="en">
@@ -151,6 +181,7 @@ a { color: #145a9e; } .empty { color: #5b6570; }
 <body>
 <h1>AI Safety Evidence Explorer</h1>
 <p class="muted">Machine-judged evidence observations, separated from urgency assessments. Scores are CL 0-9; confidence is uncalibrated and intentionally not reported.</p>
+<p id="scope-warning" class="muted">__SCOPE__</p>
 <section class="panel controls">
   <label>Topic <select id="topic"></select></label>
   <label>Stream <select id="stream">
@@ -158,7 +189,18 @@ a { color: #145a9e; } .empty { color: #5b6570; }
     <option value="frontier_claim">Frontier claims</option>
     <option value="independent_observation">Independent observations</option>
   </select></label>
+  <label>Through year <input id="year" type="range" min="0" max="0" value="0" disabled></label>
+  <span id="year-label" class="muted">All years</span>
   <span id="counts" class="muted"></span>
+</section>
+<section class="panel">
+  <h2>Topic and stream coverage</h2>
+  <div id="gaps" class="ledger"></div>
+</section>
+<section class="panel">
+  <h2>Recent score movement</h2>
+  <p class="muted">Change is the difference between the two latest dated, non-rejected machine/human-reviewed observations for this topic and stream. It is descriptive, not a calibrated trend.</p>
+  <div id="movers" class="ledger"></div>
 </section>
 <section class="panel">
   <h2>Challenge level over time</h2>
@@ -168,6 +210,11 @@ a { color: #145a9e; } .empty { color: #5b6570; }
   </div>
   <svg id="chart" viewBox="0 0 900 330" role="img" aria-label="Challenge level trend by evidence stream"></svg>
   <p id="chart-empty" class="empty" hidden>No dated consensus scores for this selection. Undated or disputed records remain in the ledger below.</p>
+</section>
+<section class="panel">
+  <h2>Explicit model-release markers</h2>
+  <p class="muted">Dates appear only when recorded from an accepted source statement; publication dates are not substituted.</p>
+  <div id="releases" class="ledger"></div>
 </section>
 <section class="panel">
   <h2>Audit attention</h2>
@@ -185,13 +232,27 @@ a { color: #145a9e; } .empty { color: #5b6570; }
 </section>
 <script id="topics-data" type="application/json">__TOPICS__</script>
 <script id="observations-data" type="application/json">__OBSERVATIONS__</script>
+<script id="releases-data" type="application/json">__RELEASES__</script>
 <script>
 const topics = JSON.parse(document.getElementById("topics-data").textContent);
 const observations = JSON.parse(document.getElementById("observations-data").textContent);
+const releases = JSON.parse(document.getElementById("releases-data").textContent);
 const topicSelect = document.getElementById("topic");
 const streamSelect = document.getElementById("stream");
+const yearSelect = document.getElementById("year");
 const svg = document.getElementById("chart");
 const NS = "http://www.w3.org/2000/svg";
+const years = [...new Set([
+  ...observations.map(row => row.published_at && row.published_at.slice(0, 4)),
+  ...releases.map(row => row.release_date.slice(0, 4))
+]
+  .filter(year => year && /^\d{4}$/.test(year)))].sort();
+if (years.length) {
+  yearSelect.min = "0";
+  yearSelect.max = String(years.length - 1);
+  yearSelect.value = String(years.length - 1);
+  yearSelect.disabled = false;
+}
 
 for (const topic of topics) {
   const option = document.createElement("option");
@@ -199,6 +260,9 @@ for (const topic of topics) {
   option.textContent = `${topic.category} / ${topic.id}`;
   topicSelect.append(option);
 }
+const firstObservedTopic = topics.find(topic =>
+  observations.some(row => row.topic_id === topic.id));
+if (firstObservedTopic) topicSelect.value = firstObservedTopic.id;
 
 function element(name, text, className) {
   const node = document.createElement(name);
@@ -208,8 +272,10 @@ function element(name, text, className) {
 }
 
 function selectedRows() {
+  const throughYear = years[Number(yearSelect.value)] || null;
   return observations.filter(row => row.topic_id === topicSelect.value &&
-    (streamSelect.value === "all" || row.stream === streamSelect.value));
+    (streamSelect.value === "all" || row.stream === streamSelect.value) &&
+    (!throughYear || !row.published_at || row.published_at.slice(0, 4) <= throughYear));
 }
 
 function addRow(container, row) {
@@ -221,6 +287,8 @@ function addRow(container, row) {
   header.append(element("span", score, "badge"));
   if (row.contested) header.append(element("span", "Contested", "badge alert"));
   if (row.needs_audit) header.append(element("span", "Audit required", "badge alert"));
+  if (row.evidence_review_status !== "accepted")
+    header.append(element("span", "Provisional evidence", "badge alert"));
   if (row.review_status === "audited_ok") header.append(element("span", "Human reviewed", "badge review"));
   if (row.review_status === "audited_corrected") header.append(element("span", "Human corrected", "badge review"));
   if (row.review_status === "rejected") header.append(element("span", "Rejected by human", "badge alert"));
@@ -299,11 +367,52 @@ function render() {
   document.getElementById("counts").textContent =
     `${activeRows.length} observations · ${rejectedCount} rejected · ` +
     `${activeRows.filter(row => row.needs_audit).length} need audit`;
+  document.getElementById("year-label").textContent =
+    years.length ? `Through ${years[Number(yearSelect.value)]}` : "All years";
   drawChart(rows);
   const attention = document.getElementById("attention");
   const undated = document.getElementById("undated");
   const ledger = document.getElementById("ledger");
+  const gaps = document.getElementById("gaps");
+  const movers = document.getElementById("movers");
+  const releaseList = document.getElementById("releases");
   attention.replaceChildren(); undated.replaceChildren(); ledger.replaceChildren();
+  gaps.replaceChildren(); movers.replaceChildren(); releaseList.replaceChildren();
+  const topicRows = observations.filter(row => row.topic_id === topicSelect.value);
+  for (const [stream, label] of [
+    ["frontier_claim", "Frontier claims"],
+    ["independent_observation", "Independent observations"],
+  ]) {
+    const count = topicRows.filter(row => row.stream === stream && row.review_status !== "rejected").length;
+    gaps.append(element("p", `${label}: ${count}${count ? "" : " — no scored observations in this export"}`, count ? "meta" : "empty"));
+  }
+  const scored = activeRows.filter(row => row.challenge_level !== null && row.published_at)
+    .sort((a, b) => a.published_at.localeCompare(b.published_at) || a.id - b.id);
+  if (scored.length >= 2) {
+    const previous = scored[scored.length - 2], latest = scored[scored.length - 1];
+    const delta = latest.challenge_level - previous.challenge_level;
+    movers.append(element("p",
+      `${latest.stream.replaceAll("_", " ")}: ${delta > 0 ? "+" : ""}${delta} CL (${previous.published_at.slice(0, 10)} → ${latest.published_at.slice(0, 10)})`,
+      "meta"));
+  } else {
+    movers.append(element("p", "Insufficient dated scores for a movement comparison.", "empty"));
+  }
+  const throughYear = years[Number(yearSelect.value)] || null;
+  const visibleReleases = releases.filter(row => !throughYear || row.release_date.slice(0, 4) <= throughYear);
+  for (const release of visibleReleases) {
+    const item = element("article", undefined, "item");
+    item.append(element("strong", `${release.organization} ${release.model_name} ${release.version_label} · ${release.release_date}`));
+    item.append(element("p", release.statement, "meta"));
+    const link = element("a", "Release evidence");
+    if (/^https?:\/\//i.test(release.source_url)) {
+      link.href = release.source_url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      item.append(link);
+    }
+    releaseList.append(item);
+  }
+  if (!visibleReleases.length) releaseList.append(element("p", "No explicit, accepted model-release dates in this selection.", "empty"));
   const flagged = activeRows.filter(row => row.needs_audit || row.contested);
   for (const row of flagged) addRow(attention, row);
   for (const row of activeRows.filter(row => !row.published_at)) addRow(undated, row);
@@ -315,6 +424,7 @@ function render() {
 
 topicSelect.addEventListener("change", render);
 streamSelect.addEventListener("change", render);
+yearSelect.addEventListener("input", render);
 if (topics.length) render();
 </script>
 </body>
@@ -322,6 +432,15 @@ if (topics.length) render();
 """
     html = html.replace("__TOPICS__", _json_for_html(topics))
     html = html.replace("__OBSERVATIONS__", _json_for_html(data))
+    html = html.replace("__RELEASES__", _json_for_html(release_markers))
+    html = html.replace(
+        "__SCOPE__",
+        (
+            "Provisional baseline: machine observations linked to unaccepted evidence are included and labeled."
+            if include_provisional
+            else "Evidence gate: only observations linked to human-accepted evidence are included."
+        ),
+    )
     output_path.parent.mkdir(parents=True, exist_ok=True)
     output_path.write_text(html, encoding="utf-8")
     return len(data)

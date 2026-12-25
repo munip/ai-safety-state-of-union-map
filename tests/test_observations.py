@@ -22,6 +22,7 @@ from ai_safety_map.observations import (
     score_pending_evidence,
     score_evidence_statement,
 )
+from ai_safety_map.report import render_report
 from ai_safety_map.scoring import JudgeAnswer
 from ai_safety_map.storage import connect, save_records, save_taxonomy
 
@@ -260,6 +261,27 @@ class ObservationWorkflowTests(unittest.TestCase):
                 ),
                 0,
             )
+            provisional_output = (
+                Path(self.temporary_directory.name) / "provisional-explorer.html"
+            )
+            self.assertEqual(
+                write_explorer(
+                    connection,
+                    provisional_output,
+                    taxonomy_version=TAXONOMY_VERSION,
+                    include_provisional=True,
+                ),
+                1,
+            )
+            provisional_html = provisional_output.read_text(encoding="utf-8")
+            self.assertIn("Provisional baseline", provisional_html)
+            self.assertIn("Provisional evidence", provisional_html)
+            self.assertIn('"evidence_review_status": "candidate"', provisional_html)
+            self.assertIn(
+                '{"id": "multi-agent-dynamics", "category": "Multi-agent dynamics"',
+                provisional_html,
+            )
+            self.assertIn("firstObservedTopic", provisional_html)
             reviewed = review_observation(
                 connection,
                 observation_id=observation_id,
@@ -303,6 +325,102 @@ class ObservationWorkflowTests(unittest.TestCase):
             self.assertEqual(no_topic_result["candidates"], 1)
             self.assertEqual(no_topic_result["queued"], 0)
             self.assertEqual(no_topic_result["without_topic"], 1)
+
+    def test_pending_scoring_can_leave_older_taxonomy_queue_untouched(self) -> None:
+        with connect(self.database) as connection:
+            evidence_id = self.add_candidate_statement(connection, suffix="versioned-queue")
+            queue_new_candidate_scores(
+                connection,
+                after_evidence_id=0,
+                taxonomy_version=TAXONOMY_VERSION,
+            )
+            save_taxonomy(
+                connection,
+                "1.0.0",
+                [
+                    {
+                        "id": TOPIC_ID,
+                        "category": "Multi-agent dynamics",
+                        "pillar": "both",
+                        "description": "Coordination and monitoring in multi-agent systems.",
+                        "keywords": ["agents"],
+                    }
+                ],
+            )
+            connection.execute(
+                "UPDATE taxonomy_versions SET created_at = '2000-01-01 00:00:00' WHERE version = '1.0.0'"
+            )
+            source_hash = connection.execute(
+                "SELECT source_hash FROM evidence_statements WHERE id = ?",
+                (evidence_id,),
+            ).fetchone()[0]
+            connection.execute(
+                """
+                INSERT INTO observation_score_queue (
+                    evidence_statement_id, topic_id, taxonomy_version,
+                    rubric_version, source_hash
+                ) VALUES (?, ?, '1.0.0', '1.0.0', ?)
+                """,
+                (evidence_id, TOPIC_ID, source_hash),
+            )
+            with patch(
+                "ai_safety_map.observations.judge_with_repair",
+                side_effect=[
+                    (judge_answer(), "nvidia/nemotron-3.5-super"),
+                    (judge_answer(), "openai/gpt-oss-120b"),
+                ],
+            ):
+                result = score_pending_evidence(
+                    connection,
+                    limit=10,
+                    judge_specs=JUDGE_SPECS,
+                    providers_path=Path("unused-providers.json"),
+                    taxonomy_version=TAXONOMY_VERSION,
+                )
+            self.assertEqual(len(result["scored"]), 1)
+            self.assertEqual(result["pending"], 0)
+            with patch(
+                "ai_safety_map.observations.judge_with_repair",
+                side_effect=[
+                    (judge_answer(), "nvidia/nemotron-3.5-super"),
+                    (judge_answer(), "openai/gpt-oss-120b"),
+                ],
+            ):
+                score_evidence_statement(
+                    connection,
+                    evidence_id=evidence_id,
+                    topic_id=TOPIC_ID,
+                    taxonomy_version="1.0.0",
+                    judge_specs=JUDGE_SPECS,
+                    providers_path=Path("unused-providers.json"),
+                    provisional=True,
+                )
+            self.assertEqual(
+                connection.execute(
+                    """
+                    SELECT taxonomy_version, status FROM observation_score_queue
+                    ORDER BY taxonomy_version
+                    """
+                ).fetchall(),
+                [("1.0.0", "pending"), (TAXONOMY_VERSION, "scored")],
+            )
+            report = render_report(connection, provisional_baseline=True)
+            self.assertIn(
+                "- 1 current-taxonomy, non-rejected observations have scores or judge records;",
+                report,
+            )
+            self.assertIn(
+                "- 1 current-source observations use older taxonomy versions;",
+                report,
+            )
+            self.assertIn(
+                f"- Score queue states for taxonomy `{TAXONOMY_VERSION}`: scored 1.",
+                report,
+            )
+            self.assertIn(
+                "- Historical score queues by taxonomy/status: 1.0.0 pending 1.",
+                report,
+            )
 
     def test_failed_judge_pair_does_not_persist_a_partial_observation(self) -> None:
         with connect(self.database) as connection:

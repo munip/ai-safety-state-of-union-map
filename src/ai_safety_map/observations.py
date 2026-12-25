@@ -534,18 +534,22 @@ def score_pending_evidence(
     judge_specs: list[str],
     providers_path: Path,
     retry_failed: bool = False,
+    taxonomy_version: str | None = None,
 ) -> dict[str, object]:
     if not 1 <= limit <= 100:
         raise ValueError("Pending scoring limit must be between 1 and 100.")
     validate_judges(judge_specs)
+    taxonomy_filter = " AND taxonomy_version = ?" if taxonomy_version else ""
+    queue_taxonomy_filter = " AND q.taxonomy_version = ?" if taxonomy_version else ""
+    taxonomy_parameters = (taxonomy_version,) if taxonomy_version else ()
     if retry_failed:
         with connection:
             connection.execute(
                 """
                 UPDATE observation_score_queue
                 SET status = 'pending', last_error = NULL
-                WHERE status = 'failed'
-                """
+                WHERE status = 'failed'""" + taxonomy_filter,
+                taxonomy_parameters,
             )
     rows = connection.execute(
         """
@@ -555,11 +559,11 @@ def score_pending_evidence(
         FROM observation_score_queue AS q
         JOIN evidence_statements AS es ON es.id = q.evidence_statement_id
         JOIN articles AS a ON a.url = es.article_url
-        WHERE q.status = 'pending'
+        WHERE q.status = 'pending'""" + queue_taxonomy_filter + """
         ORDER BY q.id
         LIMIT ?
         """,
-        (limit,),
+        (*taxonomy_parameters, limit),
     ).fetchall()
     scored: list[dict[str, object]] = []
     failures: list[dict[str, object]] = []
@@ -646,6 +650,8 @@ def score_pending_evidence(
         "skipped": skipped,
         "pending": connection.execute(
             "SELECT COUNT(*) FROM observation_score_queue WHERE status = 'pending'"
+            + taxonomy_filter,
+            taxonomy_parameters,
         ).fetchone()[0],
     }
 

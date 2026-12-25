@@ -8,11 +8,18 @@ import tempfile
 import unittest
 from unittest.mock import patch
 from contextlib import redirect_stdout
+from email.message import Message
 import io
 import sys
+from urllib.error import HTTPError
 
 from ai_safety_map.cli import main
-from ai_safety_map.llm import _free_coding_models_key, chat_completion
+from ai_safety_map.llm import (
+    _LAST_REQUEST_AT,
+    _free_coding_models_key,
+    _wait_for_provider_slot,
+    chat_completion,
+)
 from ai_safety_map.observations import validate_judges
 from ai_safety_map.scoring import (
     MAX_PASSAGE_CHARACTERS,
@@ -73,6 +80,31 @@ class ScoringTests(unittest.TestCase):
                 sub_area_id="monitoring",
                 passage=passage,
             )
+
+    def test_parser_shortens_long_verbatim_quote_without_changing_source_text(self) -> None:
+        passage = " ".join(f"word{index}" for index in range(30))
+        answer = {
+            "sub_area_id": "oversight",
+            "stream_hint": "frontier_claim",
+            "attributed_to": "Example Lab",
+            "subject_model": None,
+            "quote": passage,
+            "E": "E3",
+            "S": "S2",
+            "P": "P1",
+            "M": "M1",
+            "mitigation_basis": "asserted",
+            "direction": "new",
+            "summary": "A short summary.",
+            "unsure": [],
+        }
+        parsed = parse_judge_response(
+            json.dumps(answer),
+            sub_area_id="oversight",
+            passage=passage,
+        )
+        self.assertEqual(len(parsed.quote.split()), 25)
+        self.assertIn(parsed.quote, passage)
 
     def test_judge_prompt_rejects_unbounded_passages(self) -> None:
         with self.assertRaisesRegex(ValueError, "judging limit"):
@@ -179,6 +211,68 @@ class GatewayTests(unittest.TestCase):
             self.assertEqual(request.get_header("User-agent"), "OpenAI/Python")
             self.assertEqual(content, '{"answer":"ok"}')
             self.assertEqual(model, "vendor/model-v1")
+
+    def test_provider_rate_limit_spaces_requests(self) -> None:
+        _LAST_REQUEST_AT.pop("rate-test", None)
+        with (
+            patch("ai_safety_map.llm.time.monotonic", side_effect=[10.0, 11.0]),
+            patch("ai_safety_map.llm.time.sleep") as sleep,
+        ):
+            _wait_for_provider_slot("rate-test", 30)
+            _wait_for_provider_slot("rate-test", 30)
+        sleep.assert_called_once_with(1.0)
+        _LAST_REQUEST_AT.pop("rate-test", None)
+
+    def test_http_429_retries_after_provider_backoff(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            config_path = Path(temporary_directory) / "providers.json"
+            config_path.write_text(
+                json.dumps(
+                    {
+                        "providers": {
+                            "example": {
+                                "base_url": "https://gateway.example/v1",
+                                "api_key_env": "EXAMPLE_API_KEY",
+                            }
+                        }
+                    }
+                ),
+                encoding="utf-8",
+            )
+            headers = Message()
+            headers["Retry-After"] = "0"
+            rate_limit = HTTPError(
+                "https://gateway.example/v1/chat/completions",
+                429,
+                "rate limited",
+                headers,
+                None,
+            )
+            success = BytesIO(
+                json.dumps(
+                    {
+                        "model": "vendor/model-v1",
+                        "choices": [{"message": {"content": "ok"}}],
+                    }
+                ).encode("utf-8")
+            )
+            with (
+                patch.dict(os.environ, {"EXAMPLE_API_KEY": "test-key"}),
+                patch("ai_safety_map.llm._wait_for_provider_slot"),
+                patch("ai_safety_map.llm.time.sleep") as sleep,
+                patch(
+                    "ai_safety_map.llm.urlopen",
+                    side_effect=[rate_limit, success],
+                ) as mocked_urlopen,
+            ):
+                result = chat_completion(
+                    "example/vendor/model-v1",
+                    [{"role": "user", "content": "test"}],
+                    providers_path=config_path,
+                )
+            self.assertEqual(result, ("ok", "vendor/model-v1"))
+            self.assertEqual(mocked_urlopen.call_count, 2)
+            sleep.assert_called_once_with(1.0)
 
     def test_plain_http_gateways_are_restricted_to_loopback(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:

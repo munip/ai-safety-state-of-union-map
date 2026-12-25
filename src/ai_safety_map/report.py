@@ -17,6 +17,7 @@ from ai_safety_map.analysis import (
     temporal_topic_analysis,
 )
 from ai_safety_map.storage import list_source_health
+from ai_safety_map.coverage import CoverageManifest, calculate_coverage
 
 
 def render_report(
@@ -26,6 +27,8 @@ def render_report(
     timeline_name: str | None = None,
     map_names: dict[str, str] | None = None,
     temporal_analysis: dict[str, object] | None = None,
+    coverage_manifest: CoverageManifest | None = None,
+    provisional_baseline: bool = False,
 ) -> str:
     filters = filters or ReportFilters()
     article_where, article_parameters = article_filter_sql(filters)
@@ -167,6 +170,212 @@ def render_report(
         """
     ).fetchone()
 
+    latest_taxonomy = connection.execute(
+        "SELECT version FROM taxonomy_versions ORDER BY created_at DESC, version DESC LIMIT 1"
+    ).fetchone()
+    score_where, score_parameters = article_filter_sql(filters, "a")
+    taxonomy_score_filter = " AND o.taxonomy_version = ?" if latest_taxonomy else ""
+    scoped_score_parameters = (
+        (*score_parameters, latest_taxonomy[0])
+        if latest_taxonomy
+        else score_parameters
+    )
+    score_rows = connection.execute(
+        f"""
+        SELECT o.sub_area_id, o.stream, o.published_at, o.challenge_level,
+               o.review_status, o.needs_audit, es.review_status, a.title,
+               a.canonical_url, a.url, o.summary
+        FROM observations AS o
+        JOIN evidence_statements AS es ON es.id = o.evidence_statement_id
+        JOIN articles AS a ON a.url = o.article_url
+        WHERE es.is_current = 1 AND a.is_current = 1
+          AND es.source_hash = a.content_hash
+          AND o.source_hash = a.content_hash
+          AND o.review_status != 'rejected' AND es.review_status != 'rejected'
+          AND {score_where}{taxonomy_score_filter}
+        ORDER BY o.sub_area_id, o.stream, o.published_at, o.id
+        """,
+        scoped_score_parameters,
+    ).fetchall()
+    historical_observation_count = 0
+    if latest_taxonomy:
+        historical_observation_count = connection.execute(
+            f"""
+            SELECT COUNT(*)
+            FROM observations AS o
+            JOIN evidence_statements AS es ON es.id = o.evidence_statement_id
+            JOIN articles AS a ON a.url = o.article_url
+            WHERE es.is_current = 1 AND a.is_current = 1
+              AND es.source_hash = a.content_hash
+              AND o.source_hash = a.content_hash
+              AND o.review_status != 'rejected' AND es.review_status != 'rejected'
+              AND {score_where} AND o.taxonomy_version != ?
+            """,
+            (*score_parameters, latest_taxonomy[0]),
+        ).fetchone()[0]
+    provisional_scores = sum(1 for row in score_rows if row[6] == "candidate")
+    needs_audit_count = sum(1 for row in score_rows if row[5])
+    topic_stream_counts: set[tuple[str, str]] = set()
+    movement_rows: dict[tuple[str, str], list[tuple[str, int]]] = {}
+    for row in score_rows:
+        topic_id, stream, published_at, challenge_level = row[:4]
+        if challenge_level is not None:
+            topic_stream_counts.add((topic_id, stream))
+        if published_at and challenge_level is not None:
+            movement_rows.setdefault((topic_id, stream), []).append(
+                (published_at, challenge_level)
+            )
+    movers: list[tuple[int, str, str, str, str]] = []
+    for (topic_id, stream), dated_scores in movement_rows.items():
+        dated_scores.sort()
+        if len(dated_scores) >= 2:
+            previous, latest = dated_scores[-2], dated_scores[-1]
+            movers.append(
+                (
+                    latest[1] - previous[1],
+                    topic_id,
+                    stream,
+                    previous[0][:10],
+                    latest[0][:10],
+                )
+            )
+    increases = sorted((row for row in movers if row[0] > 0), reverse=True)[:5]
+    decreases = sorted((row for row in movers if row[0] < 0))[:5]
+
+    classification_counts: list[tuple[str, int]] = []
+    novel_suggestions: dict[str, tuple[str, str]] = {}
+    if latest_taxonomy:
+        classification_counts = connection.execute(
+            """
+            SELECT pc.status, COUNT(*)
+            FROM passage_classifications AS pc
+            JOIN evidence_statements AS es ON es.id = pc.evidence_statement_id
+            JOIN articles AS a ON a.url = es.article_url
+            WHERE pc.taxonomy_version = ? AND es.is_current = 1 AND a.is_current = 1
+              AND es.source_hash = a.content_hash AND a.content_hash = pc.source_hash
+            GROUP BY pc.status ORDER BY pc.status
+            """,
+            (latest_taxonomy[0],),
+        ).fetchall()
+        for title, canonical, url, suggestions in connection.execute(
+            """
+            SELECT a.title, a.canonical_url, a.url, pc.novel_topics_json
+            FROM passage_classifications AS pc
+            JOIN evidence_statements AS es ON es.id = pc.evidence_statement_id
+            JOIN articles AS a ON a.url = es.article_url
+            WHERE pc.taxonomy_version = ? AND pc.status = 'classified'
+              AND es.is_current = 1 AND a.is_current = 1
+              AND es.source_hash = a.content_hash AND a.content_hash = pc.source_hash
+            ORDER BY pc.id
+            """,
+            (latest_taxonomy[0],),
+        ):
+            for suggestion in json.loads(suggestions):
+                name = str(suggestion["name"]).strip()
+                if name and name.casefold() not in novel_suggestions:
+                    novel_suggestions[name.casefold()] = (
+                        name,
+                        f"[{title}]({canonical or url})",
+                    )
+
+    evidence_quality = connection.execute(
+        """
+        SELECT es.review_status, COUNT(*)
+        FROM evidence_statements AS es
+        JOIN articles AS a ON a.url = es.article_url
+        WHERE es.is_current = 1 AND a.is_current = 1
+          AND es.source_hash = a.content_hash
+        GROUP BY es.review_status ORDER BY es.review_status
+        """
+    ).fetchall()
+    date_quality_counts = connection.execute(
+        """
+        SELECT date_quality, COUNT(*) FROM articles
+        WHERE is_current = 1 GROUP BY date_quality ORDER BY date_quality
+        """
+    ).fetchall()
+    score_queue_counts = connection.execute(
+        """
+        SELECT status, COUNT(*) FROM observation_score_queue
+        WHERE taxonomy_version = ? GROUP BY status ORDER BY status
+        """,
+        (latest_taxonomy[0],) if latest_taxonomy else ("",),
+    ).fetchall()
+    historical_score_queue_counts = connection.execute(
+        """
+        SELECT taxonomy_version, status, COUNT(*)
+        FROM observation_score_queue
+        WHERE taxonomy_version != ?
+        GROUP BY taxonomy_version, status ORDER BY taxonomy_version, status
+        """,
+        (latest_taxonomy[0],) if latest_taxonomy else ("",),
+    ).fetchall()
+    relationship_queue_counts = connection.execute(
+        """
+        SELECT status, COUNT(*) FROM relationship_extraction_results
+        WHERE taxonomy_version = ? GROUP BY status ORDER BY status
+        """,
+        (latest_taxonomy[0],) if latest_taxonomy else ("",),
+    ).fetchall()
+    coverage_results = (
+        calculate_coverage(connection, coverage_manifest)
+        if coverage_manifest is not None
+        else []
+    )
+
+    new_documents: list[tuple[str, str, str, str, str]] = []
+    new_document_filter, new_document_filter_parameters = article_filter_sql(
+        filters,
+        "a",
+    )
+    for source_id, latest_at, previous_at, new_count, changed_count, status in connection.execute(
+        """
+        SELECT current.source_id, current.completed_at, previous.completed_at,
+               current.new_count, current.changed_count, current.status
+        FROM scan_runs AS current
+        JOIN (
+            SELECT source_id, MAX(id) AS latest_id
+            FROM scan_runs WHERE source_id IS NOT NULL
+            GROUP BY source_id
+        ) AS latest ON latest.latest_id = current.id
+        LEFT JOIN scan_runs AS previous
+          ON previous.id = (
+              SELECT MAX(prior.id) FROM scan_runs AS prior
+              WHERE prior.source_id = current.source_id
+                AND prior.status = 'success' AND prior.id < current.id
+          )
+        ORDER BY current.source_id
+        """
+    ):
+        if status != "success" or not (new_count or changed_count):
+            continue
+        interval = "observed_at <= ?"
+        parameters: tuple[object, ...] = (latest_at,)
+        if previous_at:
+            interval = "observed_at > ? AND observed_at <= ?"
+            parameters = (previous_at, latest_at)
+        rows = connection.execute(
+            f"""
+            SELECT dv.change_type, dv.title, dv.article_url, a.canonical_url,
+                   a.summary
+            FROM document_versions AS dv
+            JOIN articles AS a ON a.url = dv.article_url
+            WHERE a.source_id = ? AND {interval} AND {new_document_filter}
+            ORDER BY dv.observed_at, dv.article_url
+            """,
+            (source_id, *parameters, *new_document_filter_parameters),
+        ).fetchall()
+        new_documents.extend(
+            (
+                source_id,
+                change_type,
+                title,
+                canonical or url,
+                summary,
+            )
+            for change_type, title, url, canonical, summary in rows
+        )
+
     lines = [
         "# AI Safety State-of-the-Union Map",
         "",
@@ -176,6 +385,170 @@ def render_report(
         "> Publication attention is shown separately from reviewer-assessed urgency; neither is inferred from article counts.",
         "",
     ]
+    if provisional_baseline:
+        lines.extend(
+            [
+                "> **Provisional machine baseline:** machine-generated classifications and scores are included for analysis, not as accepted evidence. Human evidence review and score review remain separate gates.",
+                "",
+            ]
+        )
+    lines.extend(["## Key findings, movers, and gaps", ""])
+    if score_rows:
+        lines.append(
+            f"- {len(score_rows)} current-taxonomy, non-rejected observations have scores or judge records; "
+            f"{provisional_scores} are linked to candidate evidence and {needs_audit_count} need audit."
+        )
+    else:
+        lines.append("- No current-taxonomy, non-rejected machine observations are available in this report scope.")
+    if historical_observation_count:
+        lines.append(
+            f"- {historical_observation_count} current-source observations use older taxonomy versions; "
+            "they are excluded from current score coverage and the current-version explorer."
+        )
+    total_cells = connection.execute(
+        """
+        SELECT COUNT(*) * 2 FROM taxonomy_topics
+        WHERE version = (SELECT version FROM taxonomy_versions
+                         ORDER BY created_at DESC, version DESC LIMIT 1)
+        """
+    ).fetchone()[0]
+    populated_cells = len(topic_stream_counts)
+    if total_cells:
+        lines.append(
+            f"- Topic/stream score coverage: {populated_cells}/{total_cells} cells have observations; "
+            "missing cells mean no scored observation is available, not that the challenge is absent."
+        )
+    if increases:
+        for delta, topic_id, stream, previous_at, latest_at in increases:
+            lines.append(
+                f"- Recent increase: `{topic_id}` / {stream.replace('_', ' ')} "
+                f"+{delta} CL ({previous_at} to {latest_at}); based on two latest dated scores."
+            )
+    if decreases:
+        for delta, topic_id, stream, previous_at, latest_at in decreases:
+            lines.append(
+                f"- Recent decrease: `{topic_id}` / {stream.replace('_', ' ')} "
+                f"{delta} CL ({previous_at} to {latest_at}); based on two latest dated scores."
+            )
+    if not movers:
+        lines.append("- No topic/stream has two dated scores yet, so score movers are not inferred.")
+    contradictions = connection.execute(
+        """
+        SELECT COUNT(*) FROM evidence_relationships AS r
+        JOIN evidence_statements AS s ON s.id = r.source_statement_id
+        JOIN evidence_statements AS t ON t.id = r.target_statement_id
+        JOIN articles AS sa ON sa.url = s.article_url
+        JOIN articles AS ta ON ta.url = t.article_url
+        WHERE r.relationship_type = 'contradicts'
+          AND r.review_status != 'rejected'
+          AND s.is_current = 1 AND t.is_current = 1
+          AND sa.is_current = 1 AND ta.is_current = 1
+          AND s.source_hash = sa.content_hash AND t.source_hash = ta.content_hash
+        """
+    ).fetchone()[0]
+    provisional_contradictions = connection.execute(
+        """
+        SELECT COUNT(*) FROM relationship_extraction_results AS rr
+        JOIN evidence_statements AS s ON s.id = rr.source_statement_id
+        JOIN evidence_statements AS t ON t.id = rr.target_statement_id
+        WHERE rr.relationship_type = 'contradicts' AND rr.status = 'provisional'
+          AND s.is_current = 1 AND t.is_current = 1
+          AND s.source_hash = rr.source_hash AND t.source_hash = rr.target_hash
+        """
+    ).fetchone()[0]
+    lines.append(
+        f"- {contradictions} sourced contradiction candidates/links are recorded; "
+        f"{provisional_contradictions} are provisional machine extractions; "
+        "no recorded contradiction is not evidence of agreement."
+    )
+    lines.extend(["", "## New documents and takeaways", ""])
+    if new_documents:
+        for source_id, change_type, title, citation, summary in new_documents[:20]:
+            takeaway = " ".join(summary.split())[:260]
+            lines.append(
+                f"- **{change_type.title()} — [{title}]({citation})** (`{source_id}`): "
+                f"{takeaway or 'No short summary was stored.'}"
+            )
+        if len(new_documents) > 20:
+            lines.append(f"- {len(new_documents) - 20} additional changed documents omitted.")
+    else:
+        latest_success = connection.execute(
+            "SELECT MAX(id) FROM scan_runs WHERE status = 'success'"
+        ).fetchone()[0]
+        if latest_success:
+            lines.append("- No new or changed documents in the latest successful source scans.")
+        else:
+            lines.append("- No successful source scan has completed.")
+    lines.extend(["", "## Coverage, extraction, and audit quality", ""])
+    if coverage_results:
+        for result in coverage_results:
+            lines.append(
+                f"- `{result.source_id}` expected-document baseline: "
+                f"{result.found}/{result.expected} ({result.coverage:.1%}; "
+                f"{'PASS' if result.passed else 'FAIL'}; "
+                f"minimum {coverage_manifest.minimum_coverage:.0%})."
+            )
+    else:
+        lines.append("- No expected-document coverage manifest was supplied to report generation.")
+    if evidence_quality:
+        lines.append(
+            "- Current evidence statement review states: "
+            + ", ".join(f"{status} {count}" for status, count in evidence_quality)
+            + "."
+        )
+    if date_quality_counts:
+        lines.append(
+            "- Current publication-date quality: "
+            + ", ".join(f"{quality} {count}" for quality, count in date_quality_counts)
+            + "; retrieval dates are not used as publication dates."
+        )
+    if score_queue_counts:
+        lines.append(
+            f"- Score queue states for taxonomy `{latest_taxonomy[0] if latest_taxonomy else 'unknown'}`: "
+            + ", ".join(f"{status} {count}" for status, count in score_queue_counts)
+            + "."
+        )
+    if historical_score_queue_counts:
+        historical_states = ", ".join(
+            f"{version} {status} {count}"
+            for version, status, count in historical_score_queue_counts
+        )
+        lines.append(f"- Historical score queues by taxonomy/status: {historical_states}.")
+    if classification_counts:
+        lines.append(
+            f"- Passage classification (`{latest_taxonomy[0]}`): "
+            + ", ".join(f"{status} {count}" for status, count in classification_counts)
+            + "."
+        )
+    if relationship_queue_counts:
+        lines.append(
+            "- Provisional relationship extraction states: "
+            + ", ".join(
+                f"{status} {count}" for status, count in relationship_queue_counts
+            )
+            + "."
+        )
+    if novel_suggestions:
+        lines.append(
+            "- Novel-topic suggestions are provisional and require taxonomy review: "
+            + "; ".join(
+                f"`{name}` in {citation}"
+                for name, citation in list(novel_suggestions.values())[:10]
+            )
+            + "."
+        )
+    lines.append(
+        "- Machine scores and passage labels do not change the evidence acceptance or observation audit status."
+    )
+    lines.extend(["", "## Source health", ""])
+    if source_health:
+        lines.extend(
+            f"- {name} (`{source_id}`): {status or 'not scanned'}"
+            for source_id, name, status, attempted, succeeded, failures, error in source_health
+        )
+    else:
+        lines.append("- No source health records are available.")
+    lines.append("")
     active_filters = [
         ("topic", filters.topic),
         ("evidence stream", filters.evidence_stream),
@@ -915,6 +1288,9 @@ def write_report(
     connection: sqlite3.Connection,
     output: Path,
     filters: ReportFilters | None = None,
+    coverage_manifest: CoverageManifest | None = None,
+    *,
+    provisional_baseline: bool = False,
 ) -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
     chart = output.with_suffix(".svg")
@@ -937,6 +1313,8 @@ def write_report(
             timeline.name,
             {year: map_path.name for year, map_path in map_paths.items()},
             temporal,
+            coverage_manifest,
+            provisional_baseline,
         ),
         encoding="utf-8",
     )

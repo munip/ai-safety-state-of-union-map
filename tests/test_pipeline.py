@@ -14,6 +14,7 @@ from urllib.error import HTTPError
 from urllib.request import Request
 
 from ai_safety_map.cli import load_taxonomy, main
+from ai_safety_map.coverage import CoverageManifest, DocumentExpectation
 from ai_safety_map.analysis import (
     ReportFilters,
     create_urgency_assessment,
@@ -1504,12 +1505,36 @@ class PipelineTests(unittest.TestCase):
                 )
                 analysis = publication_analysis(connection, filters)
                 report = render_report(connection, filters, "filtered.svg")
+                baseline_report = render_report(
+                    connection,
+                    filters,
+                    coverage_manifest=CoverageManifest(
+                        0.95,
+                        (DocumentExpectation("example", expected_count=1),),
+                    ),
+                    provisional_baseline=True,
+                )
                 write_report(connection, output, filters)
             self.assertEqual(analysis["monthly"], [("2026-01", "frontier_claim", 1)])
             self.assertEqual(analysis["sources"], [("example", "Example Lab", 1)])
             self.assertIn("topic: `oversight`", report)
             self.assertIn("First report", report)
             self.assertNotIn("Second report", report)
+            self.assertIn("Provisional machine baseline", baseline_report)
+            self.assertIn("1/1 (100.0%; PASS; minimum 95%)", baseline_report)
+            self.assertNotIn("Second report", baseline_report)
+            self.assertLess(
+                baseline_report.index("## Key findings"),
+                baseline_report.index("## New documents and takeaways"),
+            )
+            self.assertLess(
+                baseline_report.index("## New documents and takeaways"),
+                baseline_report.index("## Coverage, extraction, and audit quality"),
+            )
+            self.assertLess(
+                baseline_report.index("## Coverage, extraction, and audit quality"),
+                baseline_report.index("## Source health"),
+            )
             self.assertIn("not a measure of risk", report)
             self.assertLess(
                 report.index("## Safety-topic map over time"),

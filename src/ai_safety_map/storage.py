@@ -254,6 +254,39 @@ CREATE TABLE IF NOT EXISTS evidence_relationships (
     CHECK (source_statement_id != target_statement_id),
     UNIQUE (source_statement_id, target_statement_id, relationship_type)
 );
+CREATE TABLE IF NOT EXISTS relationship_extraction_results (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_statement_id INTEGER NOT NULL REFERENCES evidence_statements(id),
+    target_statement_id INTEGER NOT NULL REFERENCES evidence_statements(id),
+    shared_topic_id TEXT NOT NULL,
+    taxonomy_version TEXT NOT NULL,
+    source_hash TEXT NOT NULL,
+    target_hash TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'failed', 'no_relation', 'provisional', 'stale')),
+    attempts INTEGER NOT NULL DEFAULT 0,
+    provider_model TEXT,
+    returned_model TEXT,
+    relationship_type TEXT CHECK (
+        relationship_type IS NULL OR relationship_type IN (
+            'supports', 'contradicts', 'compares', 'extends', 'associated_with', 'causal'
+        )
+    ),
+    direction TEXT CHECK (direction IS NULL OR direction = 'source_to_target'),
+    sign TEXT CHECK (sign IS NULL OR sign IN ('positive', 'negative', 'neutral')),
+    mechanism TEXT,
+    source_span TEXT,
+    confidence REAL CHECK (confidence IS NULL OR (confidence >= 0 AND confidence <= 1)),
+    last_error TEXT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE (
+        source_statement_id, target_statement_id, shared_topic_id,
+        taxonomy_version, source_hash, target_hash
+    )
+);
+CREATE INDEX IF NOT EXISTS idx_relationship_extraction_status
+    ON relationship_extraction_results (status, id);
 CREATE TABLE IF NOT EXISTS model_releases (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     organization TEXT NOT NULL,
@@ -282,6 +315,32 @@ CREATE TABLE IF NOT EXISTS model_lineage (
     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CHECK (predecessor_release_id != successor_release_id),
     UNIQUE (predecessor_release_id, successor_release_id, relation_type)
+);
+CREATE TABLE IF NOT EXISTS graph_snapshots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    window_start TEXT,
+    window_end TEXT,
+    taxonomy_version TEXT NOT NULL,
+    node_count INTEGER NOT NULL,
+    edge_count INTEGER NOT NULL,
+    content_hash TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS graph_snapshot_nodes (
+    snapshot_id INTEGER NOT NULL REFERENCES graph_snapshots(id) ON DELETE CASCADE,
+    node_key TEXT NOT NULL,
+    node_type TEXT NOT NULL,
+    label TEXT NOT NULL,
+    attributes_json TEXT NOT NULL,
+    PRIMARY KEY (snapshot_id, node_key)
+);
+CREATE TABLE IF NOT EXISTS graph_snapshot_edges (
+    snapshot_id INTEGER NOT NULL REFERENCES graph_snapshots(id) ON DELETE CASCADE,
+    source_key TEXT NOT NULL,
+    target_key TEXT NOT NULL,
+    edge_type TEXT NOT NULL,
+    attributes_json TEXT NOT NULL,
+    PRIMARY KEY (snapshot_id, source_key, target_key, edge_type)
 );
 CREATE TABLE IF NOT EXISTS review_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

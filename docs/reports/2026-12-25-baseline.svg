@@ -1,0 +1,202 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="760" viewBox="0 0 900 760">
+<title>Publication attention by time, topic, source, and model version</title>
+<rect width="100%" height="100%" fill="white"/>
+<text x="24" y="24" font-size="16" font-weight="bold" fill="#0f172a">Monthly publications by evidence stream</text>
+<line x1="64" y1="232" x2="870" y2="232" stroke="#64748b"/>
+<line x1="64" y1="232.0" x2="870" y2="232.0" stroke="#e2e8f0"/>
+<text x="54" y="236.0" text-anchor="end" font-size="11" fill="#334155">0</text>
+<line x1="64" y1="184.5" x2="870" y2="184.5" stroke="#e2e8f0"/>
+<text x="54" y="188.5" text-anchor="end" font-size="11" fill="#334155">9</text>
+<line x1="64" y1="137.0" x2="870" y2="137.0" stroke="#e2e8f0"/>
+<text x="54" y="141.0" text-anchor="end" font-size="11" fill="#334155">18</text>
+<line x1="64" y1="89.5" x2="870" y2="89.5" stroke="#e2e8f0"/>
+<text x="54" y="93.5" text-anchor="end" font-size="11" fill="#334155">27</text>
+<line x1="64" y1="42.0" x2="870" y2="42.0" stroke="#e2e8f0"/>
+<text x="54" y="46.0" text-anchor="end" font-size="11" fill="#334155">36</text>
+<text x="64.0" y="254" text-anchor="middle" font-size="10" fill="#334155">2022-04</text>
+<text x="82.7" y="254" text-anchor="middle" font-size="10" fill="#334155">2022-07</text>
+<text x="101.5" y="254" text-anchor="middle" font-size="10" fill="#334155">2022-11</text>
+<text x="120.2" y="254" text-anchor="middle" font-size="10" fill="#334155">2022-12</text>
+<text x="139.0" y="254" text-anchor="middle" font-size="10" fill="#334155">2023-03</text>
+<text x="157.7" y="254" text-anchor="middle" font-size="10" fill="#334155">2023-07</text>
+<text x="176.5" y="254" text-anchor="middle" font-size="10" fill="#334155">2023-08</text>
+<text x="195.2" y="254" text-anchor="middle" font-size="10" fill="#334155">2023-10</text>
+<text x="214.0" y="254" text-anchor="middle" font-size="10" fill="#334155">2024-01</text>
+<text x="232.7" y="254" text-anchor="middle" font-size="10" fill="#334155">2024-02</text>
+<text x="251.4" y="254" text-anchor="middle" font-size="10" fill="#334155">2024-03</text>
+<text x="270.2" y="254" text-anchor="middle" font-size="10" fill="#334155">2024-04</text>
+<text x="288.9" y="254" text-anchor="middle" font-size="10" fill="#334155">2024-05</text>
+<text x="307.7" y="254" text-anchor="middle" font-size="10" fill="#334155">2024-06</text>
+<text x="326.4" y="254" text-anchor="middle" font-size="10" fill="#334155">2024-08</text>
+<text x="345.2" y="254" text-anchor="middle" font-size="10" fill="#334155">2024-09</text>
+<text x="363.9" y="254" text-anchor="middle" font-size="10" fill="#334155">2024-10</text>
+<text x="382.7" y="254" text-anchor="middle" font-size="10" fill="#334155">2024-11</text>
+<text x="401.4" y="254" text-anchor="middle" font-size="10" fill="#334155">2024-12</text>
+<text x="420.1" y="254" text-anchor="middle" font-size="10" fill="#334155">2025-01</text>
+<text x="438.9" y="254" text-anchor="middle" font-size="10" fill="#334155">2025-02</text>
+<text x="457.6" y="254" text-anchor="middle" font-size="10" fill="#334155">2025-03</text>
+<text x="476.4" y="254" text-anchor="middle" font-size="10" fill="#334155">2025-04</text>
+<text x="495.1" y="254" text-anchor="middle" font-size="10" fill="#334155">2025-05</text>
+<text x="513.9" y="254" text-anchor="middle" font-size="10" fill="#334155">2025-06</text>
+<text x="532.6" y="254" text-anchor="middle" font-size="10" fill="#334155">2025-07</text>
+<text x="551.3" y="254" text-anchor="middle" font-size="10" fill="#334155">2025-08</text>
+<text x="570.1" y="254" text-anchor="middle" font-size="10" fill="#334155">2025-09</text>
+<text x="588.8" y="254" text-anchor="middle" font-size="10" fill="#334155">2025-10</text>
+<text x="607.6" y="254" text-anchor="middle" font-size="10" fill="#334155">2025-11</text>
+<text x="626.3" y="254" text-anchor="middle" font-size="10" fill="#334155">2025-12</text>
+<text x="645.1" y="254" text-anchor="middle" font-size="10" fill="#334155">2026-01</text>
+<text x="663.8" y="254" text-anchor="middle" font-size="10" fill="#334155">2026-02</text>
+<text x="682.6" y="254" text-anchor="middle" font-size="10" fill="#334155">2026-03</text>
+<text x="701.3" y="254" text-anchor="middle" font-size="10" fill="#334155">2026-04</text>
+<text x="720.0" y="254" text-anchor="middle" font-size="10" fill="#334155">2026-05</text>
+<text x="738.8" y="254" text-anchor="middle" font-size="10" fill="#334155">2026-06</text>
+<text x="757.5" y="254" text-anchor="middle" font-size="10" fill="#334155">2026-07</text>
+<text x="776.3" y="254" text-anchor="middle" font-size="10" fill="#334155">2026-08</text>
+<text x="795.0" y="254" text-anchor="middle" font-size="10" fill="#334155">2026-09</text>
+<text x="813.8" y="254" text-anchor="middle" font-size="10" fill="#334155">2026-10</text>
+<text x="832.5" y="254" text-anchor="middle" font-size="10" fill="#334155">2026-11</text>
+<text x="851.3" y="254" text-anchor="middle" font-size="10" fill="#334155">2026-12</text>
+<text x="870.0" y="254" text-anchor="middle" font-size="10" fill="#334155">undated</text>
+<polyline points="64.0,226.7 82.7,226.7 101.5,226.7 120.2,221.4 139.0,232.0 157.7,216.2 176.5,221.4 195.2,221.4 214.0,226.7 232.7,232.0 251.4,232.0 270.2,221.4 288.9,232.0 307.7,216.2 326.4,232.0 345.2,226.7 363.9,210.9 382.7,226.7 401.4,205.6 420.1,221.4 438.9,205.6 457.6,216.2 476.4,216.2 495.1,221.4 513.9,221.4 532.6,226.7 551.3,216.2 570.1,232.0 588.8,221.4 607.6,221.4 626.3,221.4 645.1,226.7 663.8,221.4 682.6,205.6 701.3,221.4 720.0,216.2 738.8,232.0 757.5,205.6 776.3,221.4 795.0,216.2 813.8,200.3 832.5,200.3 851.3,89.5 870.0,42.0" fill="none" stroke="#2563eb" stroke-width="2"/>
+<circle cx="64.0" cy="226.7" r="3" fill="#2563eb"><title>Frontier-lab claims, 2022-04: 1</title></circle>
+<circle cx="82.7" cy="226.7" r="3" fill="#2563eb"><title>Frontier-lab claims, 2022-07: 1</title></circle>
+<circle cx="101.5" cy="226.7" r="3" fill="#2563eb"><title>Frontier-lab claims, 2022-11: 1</title></circle>
+<circle cx="120.2" cy="221.4" r="3" fill="#2563eb"><title>Frontier-lab claims, 2022-12: 2</title></circle>
+<circle cx="139.0" cy="232.0" r="3" fill="#2563eb"><title>Frontier-lab claims, 2023-03: 0</title></circle>
+<circle cx="157.7" cy="216.2" r="3" fill="#2563eb"><title>Frontier-lab claims, 2023-07: 3</title></circle>
+<circle cx="176.5" cy="221.4" r="3" fill="#2563eb"><title>Frontier-lab claims, 2023-08: 2</title></circle>
+<circle cx="195.2" cy="221.4" r="3" fill="#2563eb"><title>Frontier-lab claims, 2023-10: 2</title></circle>
+<circle cx="214.0" cy="226.7" r="3" fill="#2563eb"><title>Frontier-lab claims, 2024-01: 1</title></circle>
+<circle cx="232.7" cy="232.0" r="3" fill="#2563eb"><title>Frontier-lab claims, 2024-02: 0</title></circle>
+<circle cx="251.4" cy="232.0" r="3" fill="#2563eb"><title>Frontier-lab claims, 2024-03: 0</title></circle>
+<circle cx="270.2" cy="221.4" r="3" fill="#2563eb"><title>Frontier-lab claims, 2024-04: 2</title></circle>
+<circle cx="288.9" cy="232.0" r="3" fill="#2563eb"><title>Frontier-lab claims, 2024-05: 0</title></circle>
+<circle cx="307.7" cy="216.2" r="3" fill="#2563eb"><title>Frontier-lab claims, 2024-06: 3</title></circle>
+<circle cx="326.4" cy="232.0" r="3" fill="#2563eb"><title>Frontier-lab claims, 2024-08: 0</title></circle>
+<circle cx="345.2" cy="226.7" r="3" fill="#2563eb"><title>Frontier-lab claims, 2024-09: 1</title></circle>
+<circle cx="363.9" cy="210.9" r="3" fill="#2563eb"><title>Frontier-lab claims, 2024-10: 4</title></circle>
+<circle cx="382.7" cy="226.7" r="3" fill="#2563eb"><title>Frontier-lab claims, 2024-11: 1</title></circle>
+<circle cx="401.4" cy="205.6" r="3" fill="#2563eb"><title>Frontier-lab claims, 2024-12: 5</title></circle>
+<circle cx="420.1" cy="221.4" r="3" fill="#2563eb"><title>Frontier-lab claims, 2025-01: 2</title></circle>
+<circle cx="438.9" cy="205.6" r="3" fill="#2563eb"><title>Frontier-lab claims, 2025-02: 5</title></circle>
+<circle cx="457.6" cy="216.2" r="3" fill="#2563eb"><title>Frontier-lab claims, 2025-03: 3</title></circle>
+<circle cx="476.4" cy="216.2" r="3" fill="#2563eb"><title>Frontier-lab claims, 2025-04: 3</title></circle>
+<circle cx="495.1" cy="221.4" r="3" fill="#2563eb"><title>Frontier-lab claims, 2025-05: 2</title></circle>
+<circle cx="513.9" cy="221.4" r="3" fill="#2563eb"><title>Frontier-lab claims, 2025-06: 2</title></circle>
+<circle cx="532.6" cy="226.7" r="3" fill="#2563eb"><title>Frontier-lab claims, 2025-07: 1</title></circle>
+<circle cx="551.3" cy="216.2" r="3" fill="#2563eb"><title>Frontier-lab claims, 2025-08: 3</title></circle>
+<circle cx="570.1" cy="232.0" r="3" fill="#2563eb"><title>Frontier-lab claims, 2025-09: 0</title></circle>
+<circle cx="588.8" cy="221.4" r="3" fill="#2563eb"><title>Frontier-lab claims, 2025-10: 2</title></circle>
+<circle cx="607.6" cy="221.4" r="3" fill="#2563eb"><title>Frontier-lab claims, 2025-11: 2</title></circle>
+<circle cx="626.3" cy="221.4" r="3" fill="#2563eb"><title>Frontier-lab claims, 2025-12: 2</title></circle>
+<circle cx="645.1" cy="226.7" r="3" fill="#2563eb"><title>Frontier-lab claims, 2026-01: 1</title></circle>
+<circle cx="663.8" cy="221.4" r="3" fill="#2563eb"><title>Frontier-lab claims, 2026-02: 2</title></circle>
+<circle cx="682.6" cy="205.6" r="3" fill="#2563eb"><title>Frontier-lab claims, 2026-03: 5</title></circle>
+<circle cx="701.3" cy="221.4" r="3" fill="#2563eb"><title>Frontier-lab claims, 2026-04: 2</title></circle>
+<circle cx="720.0" cy="216.2" r="3" fill="#2563eb"><title>Frontier-lab claims, 2026-05: 3</title></circle>
+<circle cx="738.8" cy="232.0" r="3" fill="#2563eb"><title>Frontier-lab claims, 2026-06: 0</title></circle>
+<circle cx="757.5" cy="205.6" r="3" fill="#2563eb"><title>Frontier-lab claims, 2026-07: 5</title></circle>
+<circle cx="776.3" cy="221.4" r="3" fill="#2563eb"><title>Frontier-lab claims, 2026-08: 2</title></circle>
+<circle cx="795.0" cy="216.2" r="3" fill="#2563eb"><title>Frontier-lab claims, 2026-09: 3</title></circle>
+<circle cx="813.8" cy="200.3" r="3" fill="#2563eb"><title>Frontier-lab claims, 2026-10: 6</title></circle>
+<circle cx="832.5" cy="200.3" r="3" fill="#2563eb"><title>Frontier-lab claims, 2026-11: 6</title></circle>
+<circle cx="851.3" cy="89.5" r="3" fill="#2563eb"><title>Frontier-lab claims, 2026-12: 27</title></circle>
+<circle cx="870.0" cy="42.0" r="3" fill="#2563eb"><title>Frontier-lab claims, undated: 36</title></circle>
+<polyline points="64.0,232.0 82.7,232.0 101.5,232.0 120.2,232.0 139.0,226.7 157.7,232.0 176.5,226.7 195.2,232.0 214.0,232.0 232.7,226.7 251.4,210.9 270.2,232.0 288.9,205.6 307.7,216.2 326.4,216.2 345.2,221.4 363.9,226.7 382.7,210.9 401.4,221.4 420.1,189.8 438.9,216.2 457.6,216.2 476.4,168.7 495.1,205.6 513.9,189.8 532.6,173.9 551.3,189.8 570.1,200.3 588.8,189.8 607.6,221.4 626.3,210.9 645.1,205.6 663.8,200.3 682.6,205.6 701.3,163.4 720.0,173.9 738.8,216.2 757.5,189.8 776.3,210.9 795.0,200.3 813.8,195.1 832.5,189.8 851.3,210.9 870.0,226.7" fill="none" stroke="#dc2626" stroke-width="2"/>
+<circle cx="64.0" cy="232.0" r="3" fill="#dc2626"><title>Independent observations, 2022-04: 0</title></circle>
+<circle cx="82.7" cy="232.0" r="3" fill="#dc2626"><title>Independent observations, 2022-07: 0</title></circle>
+<circle cx="101.5" cy="232.0" r="3" fill="#dc2626"><title>Independent observations, 2022-11: 0</title></circle>
+<circle cx="120.2" cy="232.0" r="3" fill="#dc2626"><title>Independent observations, 2022-12: 0</title></circle>
+<circle cx="139.0" cy="226.7" r="3" fill="#dc2626"><title>Independent observations, 2023-03: 1</title></circle>
+<circle cx="157.7" cy="232.0" r="3" fill="#dc2626"><title>Independent observations, 2023-07: 0</title></circle>
+<circle cx="176.5" cy="226.7" r="3" fill="#dc2626"><title>Independent observations, 2023-08: 1</title></circle>
+<circle cx="195.2" cy="232.0" r="3" fill="#dc2626"><title>Independent observations, 2023-10: 0</title></circle>
+<circle cx="214.0" cy="232.0" r="3" fill="#dc2626"><title>Independent observations, 2024-01: 0</title></circle>
+<circle cx="232.7" cy="226.7" r="3" fill="#dc2626"><title>Independent observations, 2024-02: 1</title></circle>
+<circle cx="251.4" cy="210.9" r="3" fill="#dc2626"><title>Independent observations, 2024-03: 4</title></circle>
+<circle cx="270.2" cy="232.0" r="3" fill="#dc2626"><title>Independent observations, 2024-04: 0</title></circle>
+<circle cx="288.9" cy="205.6" r="3" fill="#dc2626"><title>Independent observations, 2024-05: 5</title></circle>
+<circle cx="307.7" cy="216.2" r="3" fill="#dc2626"><title>Independent observations, 2024-06: 3</title></circle>
+<circle cx="326.4" cy="216.2" r="3" fill="#dc2626"><title>Independent observations, 2024-08: 3</title></circle>
+<circle cx="345.2" cy="221.4" r="3" fill="#dc2626"><title>Independent observations, 2024-09: 2</title></circle>
+<circle cx="363.9" cy="226.7" r="3" fill="#dc2626"><title>Independent observations, 2024-10: 1</title></circle>
+<circle cx="382.7" cy="210.9" r="3" fill="#dc2626"><title>Independent observations, 2024-11: 4</title></circle>
+<circle cx="401.4" cy="221.4" r="3" fill="#dc2626"><title>Independent observations, 2024-12: 2</title></circle>
+<circle cx="420.1" cy="189.8" r="3" fill="#dc2626"><title>Independent observations, 2025-01: 8</title></circle>
+<circle cx="438.9" cy="216.2" r="3" fill="#dc2626"><title>Independent observations, 2025-02: 3</title></circle>
+<circle cx="457.6" cy="216.2" r="3" fill="#dc2626"><title>Independent observations, 2025-03: 3</title></circle>
+<circle cx="476.4" cy="168.7" r="3" fill="#dc2626"><title>Independent observations, 2025-04: 12</title></circle>
+<circle cx="495.1" cy="205.6" r="3" fill="#dc2626"><title>Independent observations, 2025-05: 5</title></circle>
+<circle cx="513.9" cy="189.8" r="3" fill="#dc2626"><title>Independent observations, 2025-06: 8</title></circle>
+<circle cx="532.6" cy="173.9" r="3" fill="#dc2626"><title>Independent observations, 2025-07: 11</title></circle>
+<circle cx="551.3" cy="189.8" r="3" fill="#dc2626"><title>Independent observations, 2025-08: 8</title></circle>
+<circle cx="570.1" cy="200.3" r="3" fill="#dc2626"><title>Independent observations, 2025-09: 6</title></circle>
+<circle cx="588.8" cy="189.8" r="3" fill="#dc2626"><title>Independent observations, 2025-10: 8</title></circle>
+<circle cx="607.6" cy="221.4" r="3" fill="#dc2626"><title>Independent observations, 2025-11: 2</title></circle>
+<circle cx="626.3" cy="210.9" r="3" fill="#dc2626"><title>Independent observations, 2025-12: 4</title></circle>
+<circle cx="645.1" cy="205.6" r="3" fill="#dc2626"><title>Independent observations, 2026-01: 5</title></circle>
+<circle cx="663.8" cy="200.3" r="3" fill="#dc2626"><title>Independent observations, 2026-02: 6</title></circle>
+<circle cx="682.6" cy="205.6" r="3" fill="#dc2626"><title>Independent observations, 2026-03: 5</title></circle>
+<circle cx="701.3" cy="163.4" r="3" fill="#dc2626"><title>Independent observations, 2026-04: 13</title></circle>
+<circle cx="720.0" cy="173.9" r="3" fill="#dc2626"><title>Independent observations, 2026-05: 11</title></circle>
+<circle cx="738.8" cy="216.2" r="3" fill="#dc2626"><title>Independent observations, 2026-06: 3</title></circle>
+<circle cx="757.5" cy="189.8" r="3" fill="#dc2626"><title>Independent observations, 2026-07: 8</title></circle>
+<circle cx="776.3" cy="210.9" r="3" fill="#dc2626"><title>Independent observations, 2026-08: 4</title></circle>
+<circle cx="795.0" cy="200.3" r="3" fill="#dc2626"><title>Independent observations, 2026-09: 6</title></circle>
+<circle cx="813.8" cy="195.1" r="3" fill="#dc2626"><title>Independent observations, 2026-10: 7</title></circle>
+<circle cx="832.5" cy="189.8" r="3" fill="#dc2626"><title>Independent observations, 2026-11: 8</title></circle>
+<circle cx="851.3" cy="210.9" r="3" fill="#dc2626"><title>Independent observations, 2026-12: 4</title></circle>
+<circle cx="870.0" cy="226.7" r="3" fill="#dc2626"><title>Independent observations, undated: 1</title></circle>
+<line x1="64" y1="274" x2="82" y2="274" stroke="#2563eb" stroke-width="3"/>
+<text x="88" y="278" font-size="11" fill="#334155">Frontier-lab claims</text>
+<line x1="314" y1="274" x2="332" y2="274" stroke="#dc2626" stroke-width="3"/>
+<text x="338" y="278" font-size="11" fill="#334155">Independent observations</text>
+<text x="24" y="300" font-size="15" font-weight="bold" fill="#0f172a">Publications by topic</text>
+<text x="32" y="328" font-size="11" fill="#334155">Evaluation &amp; oversight (sandbagging)</text>
+<rect x="360" y="316" width="460.0" height="15" fill="#475569"/>
+<text x="828.0" y="328" font-size="11" fill="#334155">82</text>
+<text x="32" y="350" font-size="11" fill="#334155">Alignment theory (reward-hacking)</text>
+<rect x="360" y="338" width="387.1" height="15" fill="#475569"/>
+<text x="755.1" y="350" font-size="11" fill="#334155">69</text>
+<text x="32" y="372" font-size="11" fill="#334155">Alignment theory (alignment-faking)</text>
+<rect x="360" y="360" width="274.9" height="15" fill="#475569"/>
+<text x="642.9" y="372" font-size="11" fill="#334155">49</text>
+<text x="32" y="394" font-size="11" fill="#334155">Alignment theory (model-organisms)</text>
+<rect x="360" y="382" width="252.4" height="15" fill="#475569"/>
+<text x="620.4" y="394" font-size="11" fill="#334155">45</text>
+<text x="32" y="416" font-size="11" fill="#334155">Multi-agent safety (collusion)</text>
+<rect x="360" y="404" width="230.0" height="15" fill="#475569"/>
+<text x="598.0" y="416" font-size="11" fill="#334155">41</text>
+<text x="24" y="425" font-size="15" font-weight="bold" fill="#0f172a">Publications by source</text>
+<text x="32" y="453" font-size="11" fill="#334155">Redwood Research Blog (redwood-blog)</text>
+<rect x="360" y="441" width="460.0" height="15" fill="#475569"/>
+<text x="828.0" y="453" font-size="11" fill="#334155">152</text>
+<text x="32" y="475" font-size="11" fill="#334155">Anthropic Alignment (anthropic-alignment)</text>
+<rect x="360" y="463" width="163.4" height="15" fill="#475569"/>
+<text x="531.4" y="475" font-size="11" fill="#334155">54</text>
+<text x="32" y="497" font-size="11" fill="#334155">OpenAI Model System Cards (openai-model-sy</text>
+<rect x="360" y="485" width="102.9" height="15" fill="#475569"/>
+<text x="470.9" y="497" font-size="11" fill="#334155">34</text>
+<text x="32" y="519" font-size="11" fill="#334155">METR Research (metr-blog)</text>
+<rect x="360" y="507" width="96.8" height="15" fill="#475569"/>
+<text x="464.8" y="519" font-size="11" fill="#334155">32</text>
+<text x="32" y="541" font-size="11" fill="#334155">OpenAI Safety &amp; Alignment (openai-safety-a</text>
+<rect x="360" y="529" width="78.7" height="15" fill="#475569"/>
+<text x="446.7" y="541" font-size="11" fill="#334155">26</text>
+<text x="24" y="550" font-size="15" font-weight="bold" fill="#0f172a">Publications by model/version</text>
+<text x="32" y="578" font-size="11" fill="#334155">Unspecified</text>
+<rect x="360" y="566" width="460.0" height="15" fill="#475569"/>
+<text x="828.0" y="578" font-size="11" fill="#334155">286</text>
+<text x="32" y="600" font-size="11" fill="#334155">GPT-5</text>
+<rect x="360" y="588" width="4.8" height="15" fill="#475569"/>
+<text x="372.8" y="600" font-size="11" fill="#334155">3</text>
+<text x="32" y="622" font-size="11" fill="#334155">OpenAI o3; OpenAI o4-mini</text>
+<rect x="360" y="610" width="4.8" height="15" fill="#475569"/>
+<text x="372.8" y="622" font-size="11" fill="#334155">3</text>
+<text x="32" y="644" font-size="11" fill="#334155">GPT-4o</text>
+<rect x="360" y="632" width="3.2" height="15" fill="#475569"/>
+<text x="371.2" y="644" font-size="11" fill="#334155">2</text>
+<text x="32" y="666" font-size="11" fill="#334155">GPT-6.2</text>
+<rect x="360" y="654" width="3.2" height="15" fill="#475569"/>
+<text x="371.2" y="666" font-size="11" fill="#334155">2</text>
+</svg>

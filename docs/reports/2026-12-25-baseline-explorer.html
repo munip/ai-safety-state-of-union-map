@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI Safety Evidence Explorer</title>
+<style>
+:root { color-scheme: light; font: 16px/1.5 system-ui, sans-serif; color: #17212b; background: #f4f6f8; }
+body { max-width: 1160px; margin: 0 auto; padding: 24px; }
+h1, h2 { line-height: 1.2; }
+.panel { background: white; border: 1px solid #d9e0e6; border-radius: 10px; padding: 18px; margin: 16px 0; }
+.controls { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+label { font-weight: 650; }
+select { font: inherit; padding: 7px 10px; max-width: 100%; }
+.legend { display: flex; flex-wrap: wrap; gap: 18px; color: #475569; }
+.dot { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 5px; }
+.frontier { color: #a34025; } .independent { color: #087b74; }
+.frontier .dot, circle.frontier { background: #b94b2b; fill: #b94b2b; }
+.independent .dot, circle.independent { background: #07877d; fill: #07877d; }
+svg { width: 100%; min-height: 260px; overflow: visible; }
+.axis { stroke: #cbd5e1; stroke-width: 1; } .axis-label { fill: #475569; font-size: 12px; }
+.ledger { display: grid; gap: 10px; }
+.item { border-left: 4px solid #94a3b8; padding: 10px 14px; background: #f8fafc; }
+.item.frontier { border-color: #b94b2b; } .item.independent { border-color: #07877d; }
+.item p { margin: 6px 0; } .meta, .muted { color: #5b6570; font-size: .92rem; }
+.badge { display: inline-block; border-radius: 12px; background: #e8edf2; padding: 1px 8px; margin-right: 5px; font-size: .85rem; }
+.badge.alert { color: #7a3015; background: #ffeadf; }
+.badge.review { color: #155e35; background: #dcfce7; }
+a { color: #145a9e; } .empty { color: #5b6570; }
+@media (max-width: 640px) { body { padding: 12px; } .panel { padding: 12px; } }
+</style>
+</head>
+<body>
+<h1>AI Safety Evidence Explorer</h1>
+<p class="muted">Machine-judged evidence observations, separated from urgency assessments. Scores are CL 0-9; confidence is uncalibrated and intentionally not reported.</p>
+<p id="scope-warning" class="muted">Provisional baseline: machine observations linked to unaccepted evidence are included and labeled.</p>
+<section class="panel controls">
+  <label>Topic <select id="topic"></select></label>
+  <label>Stream <select id="stream">
+    <option value="all">Both streams</option>
+    <option value="frontier_claim">Frontier claims</option>
+    <option value="independent_observation">Independent observations</option>
+  </select></label>
+  <label>Through year <input id="year" type="range" min="0" max="0" value="0" disabled></label>
+  <span id="year-label" class="muted">All years</span>
+  <span id="counts" class="muted"></span>
+</section>
+<section class="panel">
+  <h2>Topic and stream coverage</h2>
+  <div id="gaps" class="ledger"></div>
+</section>
+<section class="panel">
+  <h2>Recent score movement</h2>
+  <p class="muted">Change is the difference between the two latest dated, non-rejected machine/human-reviewed observations for this topic and stream. It is descriptive, not a calibrated trend.</p>
+  <div id="movers" class="ledger"></div>
+</section>
+<section class="panel">
+  <h2>Challenge level over time</h2>
+  <div class="legend">
+    <span class="frontier"><i class="dot"></i>Frontier claim</span>
+    <span class="independent"><i class="dot"></i>Independent observation</span>
+  </div>
+  <svg id="chart" viewBox="0 0 900 330" role="img" aria-label="Challenge level trend by evidence stream"></svg>
+  <p id="chart-empty" class="empty" hidden>No dated consensus scores for this selection. Undated or disputed records remain in the ledger below.</p>
+</section>
+<section class="panel">
+  <h2>Explicit model-release markers</h2>
+  <p class="muted">Dates appear only when recorded from an accepted source statement; publication dates are not substituted.</p>
+  <div id="releases" class="ledger"></div>
+</section>
+<section class="panel">
+  <h2>Audit attention</h2>
+  <p class="muted">Disagreements and contested judgments are shown separately; no majority or average is inferred.</p>
+  <div id="attention" class="ledger"></div>
+</section>
+<section class="panel">
+  <h2>Undated observations</h2>
+  <p class="muted">Records without a usable publication date are kept out of the time axis, not discarded.</p>
+  <div id="undated" class="ledger"></div>
+</section>
+<section class="panel">
+  <h2>Observation ledger</h2>
+  <div id="ledger" class="ledger"></div>
+</section>
+<script id="topics-data" type="application/json">[{"id": "agent-oversight", "category": "Agent safety", "description": "Human and automated oversight of systems acting over multiple steps or through tools."}, {"id": "incident-analysis", "category": "Agent safety", "description": "Analyzing incidents and near misses involving deployed agents or agentic systems."}, {"id": "long-horizon-tasks", "category": "Agent safety", "description": "Safety and reliability for tasks involving extended sequences of actions or delayed feedback."}, {"id": "multi-agent-dynamics", "category": "Agent safety", "description": "Emergent safety properties of interactions among multiple AI systems or human-AI teams."}, {"id": "sandboxing-permissions", "category": "Agent safety", "description": "Sandboxing, permissions, and containment boundaries that constrain agent actions."}, {"id": "tool-computer-use", "category": "Agent safety", "description": "Safety risks and mitigations for agents using software tools, browsers, or computers."}, {"id": "agent-foundations", "category": "Alignment theory", "description": "Foundational questions about agency, objectives, optimization, and robustly aligned behavior."}, {"id": "alignment-faking", "category": "Alignment theory", "description": "Strategic appearance of alignment during training or monitoring to preserve a model's conflicting preferences or objectives."}, {"id": "goal-misgeneralization", "category": "Alignment theory", "description": "Cases where a learned system pursues an unintended goal while retaining strong task performance."}, {"id": "learning-from-feedback", "category": "Alignment theory", "description": "Training and alignment methods that learn from human or AI-generated feedback."}, {"id": "model-organisms", "category": "Alignment theory", "description": "Purpose-built models or training setups used to study mechanisms of misalignment and alignment."}, {"id": "reward-hacking", "category": "Alignment theory", "description": "A model exploits flaws in its reward, objective, or evaluation signal instead of achieving the intended outcome."}, {"id": "reward-specification", "category": "Alignment theory", "description": "Specifying objectives and reward signals so optimization promotes intended behavior."}, {"id": "scalable-oversight", "category": "Alignment theory", "description": "Methods for providing effective supervision as model capability or task complexity exceeds human capacity."}, {"id": "bio-uplift-evals", "category": "Biosecurity", "description": "Evaluations of whether model assistance increases access to or proficiency in biological tasks."}, {"id": "biosecurity-policy", "category": "Biosecurity", "description": "Policies and governance measures for reducing risks of biological misuse involving AI."}, {"id": "model-safeguards-bio", "category": "Biosecurity", "description": "Model-level mitigations intended to reduce assistance for biological misuse."}, {"id": "pathogen-surveillance", "category": "Biosecurity", "description": "Monitoring and detection systems for pathogen-related risks and unusual activity."}, {"id": "synthesis-screening", "category": "Biosecurity", "description": "Screening and controls for ordering or synthesizing biological materials."}, {"id": "benchmark-design", "category": "Evals & benchmarks", "description": "Designing valid, robust benchmarks and measurement protocols for safety-relevant properties."}, {"id": "capability-elicitation", "category": "Evals & benchmarks", "description": "Methods for eliciting a model's capabilities so evaluations do not mistake hidden capability for absence."}, {"id": "dangerous-capability-evals", "category": "Evals & benchmarks", "description": "Evaluations designed to measure capabilities that could enable severe harm."}, {"id": "eval-infrastructure", "category": "Evals & benchmarks", "description": "Infrastructure, tooling, and operational practices for reliable safety evaluations."}, {"id": "human-uplift", "category": "Evals & benchmarks", "description": "Measuring whether and how much model assistance increases human performance on risky tasks."}, {"id": "scheming-deception-evals", "category": "Evals & benchmarks", "description": "Evaluations of deceptive, scheming, sabotage, or oversight-evading behavior."}, {"id": "sandbagging", "category": "Evaluation & oversight", "description": "A model strategically underperforms or hides capabilities, undermining evaluations, monitoring, or oversight."}, {"id": "compute-governance", "category": "Governance & policy", "description": "Governance measures concerning compute access, tracking, reporting, or thresholds."}, {"id": "incident-reporting", "category": "Governance & policy", "description": "Processes and obligations for reporting AI safety incidents and near misses."}, {"id": "international-coordination", "category": "Governance & policy", "description": "Cross-border coordination on AI safety policy, evaluation, and risk response."}, {"id": "liability", "category": "Governance & policy", "description": "Legal responsibility and liability arrangements for AI-related harms and safety failures."}, {"id": "release-access-policy", "category": "Governance & policy", "description": "Policies governing model release, access, deployment, and staged availability."}, {"id": "standards-audits", "category": "Governance & policy", "description": "Standards, audits, and assurance processes for AI safety and risk management."}, {"id": "circuits", "category": "Interpretability", "description": "Identifying interacting model components and causal circuits that implement computations."}, {"id": "cot-faithfulness", "category": "Interpretability", "description": "Assessing whether a model's stated reasoning is faithful to the processes that caused its answer."}, {"id": "mechanistic-interpretability", "category": "Interpretability", "description": "Reverse-engineering model internals to identify the mechanisms that produce behaviors."}, {"id": "probing", "category": "Interpretability", "description": "Testing what information is represented in activations using probes or related readouts."}, {"id": "representation-engineering", "category": "Interpretability", "description": "Steering or modifying model behavior through controlled changes to internal representations."}, {"id": "sae-features", "category": "Interpretability", "description": "Finding and interpreting internal features, including sparse-autoencoder decompositions."}, {"id": "cot-monitorability", "category": "Monitoring & control", "description": "Whether chain-of-thought provides a reliable, inspectable signal for monitoring model behavior, including effects of training against it."}, {"id": "collusion", "category": "Multi-agent safety", "description": "Covert or harmful coordination among AI agents, including collusion with or evasion of trusted monitors."}, {"id": "swarm-misalignment", "category": "Multi-agent safety", "description": "Misaligned behavior emerging from interactions among many AI agents, including indirect coordination or takeover risks."}, {"id": "adversarial-training", "category": "Robustness & adversarial", "description": "Training methods that improve behavior under adversarial or deliberately difficult inputs."}, {"id": "distribution-shift", "category": "Robustness & adversarial", "description": "Behavior changes when deployment inputs or environments differ from training conditions."}, {"id": "guardrails-filters", "category": "Robustness & adversarial", "description": "Runtime safeguards and filters intended to prevent unsafe inputs, outputs, or actions."}, {"id": "jailbreak-resistance", "category": "Robustness & adversarial", "description": "Resistance to adversarial prompts that attempt to bypass intended safety behavior."}, {"id": "prompt-injection", "category": "Robustness & adversarial", "description": "Attacks that use untrusted content to redirect a model or agent away from its intended instructions."}, {"id": "unlearning", "category": "Robustness & adversarial", "description": "Methods for removing or suppressing learned capabilities, information, or behaviors."}, {"id": "infrastructure-hardening", "category": "Security & cyber", "description": "Security controls that harden infrastructure used to train, evaluate, or serve models."}, {"id": "insider-threat", "category": "Security & cyber", "description": "Risks from insiders misusing access to AI systems, infrastructure, or sensitive information."}, {"id": "model-weight-security", "category": "Security & cyber", "description": "Protecting model weights and related artifacts from theft or unauthorized access."}, {"id": "offensive-cyber-evals", "category": "Security & cyber", "description": "Evaluations of capabilities relevant to offensive cyber activity and associated safeguards."}, {"id": "supply-chain", "category": "Security & cyber", "description": "Security risks across the hardware, software, data, and service supply chain."}]</script>
+<script id="observations-data" type="application/json">[{"id": 8, "evidence_id": 29278, "source_locator": null, "topic_id": "scalable-oversight", "stream": "frontier_claim", "attributed_to": "Anthropic", "subject_model": "none", "published_at": "2022-11-04T00:00:00+00:00", "date_quality": "high", "challenge_level": null, "evidence_stage": null, "severity": null, "prevalence": null, "mitigation": null, "direction": "unknown", "summary": "Judge disagreement; human audit required.", "quote": null, "judge_agreement": 1.0, "needs_audit": true, "contested": false, "review_status": "machine", "evidence_review_status": "candidate", "created_at": "2026-12-25 05:44:41", "title": "Measuring progress on scalable oversight for large language models", "source_url": "https://www.anthropic.com/research/measuring-progress-on-scalable-oversight-for-large-language-models", "human_review": null, "judges": [{"vendor": "nvidia", "provider_model": "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b", "returned_model": "nvidia/nemotron-3.5-lightning-30b-a3b", "challenge_level": null, "answer": {"E": "UNSTATED", "M": "UNSTATED", "P": "UNSTATED", "S": "UNSTATED", "attributed_to": "UNSTATED", "direction": "unknown", "mitigation_basis": "asserted", "quote": "This paper discusses one of the major ways we think about this problem, with a focus on ways it can be studied empirically.", "stream_hint": "frontier_claim", "sub_area_id": "scalable-oversight", "subject_model": "UNSTATED", "summary": "The paper outlines a major approach to scalable oversight, emphasizing empirical study methods without detailing specific evidence or results.", "unsure": ["E", "S", "P", "M"]}}, {"vendor": "alibaba", "provider_model": "groq/qwen/qwen3.8-27b", "returned_model": "qwen/qwen3.8-27b", "challenge_level": null, "answer": {"E": "UNSTATED", "M": "UNSTATED", "P": "UNSTATED", "S": "UNSTATED", "attributed_to": "Anthropic", "direction": "unknown", "mitigation_basis": "asserted", "quote": "This paper discusses one of the major ways we think about this problem", "stream_hint": "frontier_claim", "sub_area_id": "scalable-oversight", "subject_model": "none", "summary": "The passage states the paper discusses a major way to study the problem empirically but provides no specific evidence, severity, probability, or mitigation details.", "unsure": ["E", "S", "P", "M"]}}]}, {"id": 9, "evidence_id": 29307, "source_locator": null, "topic_id": "mechanistic-interpretability", "stream": "frontier_claim", "attributed_to": "OpenAI", "subject_model": "none", "published_at": "2026-09-06T08:00:00", "date_quality": "high", "challenge_level": null, "evidence_stage": null, "severity": null, "prevalence": null, "mitigation": null, "direction": "unknown", "summary": "Judge disagreement; human audit required.", "quote": null, "judge_agreement": 1.0, "needs_audit": true, "contested": false, "review_status": "machine", "evidence_review_status": "candidate", "created_at": "2026-12-25 05:45:53", "title": "Preserving human understanding in the age of superintelligence", "source_url": "https://openai.com/index/preserving-human-understanding/", "human_review": null, "judges": [{"vendor": "nvidia", "provider_model": "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b", "returned_model": "nvidia/nemotron-3.5-lightning-30b-a3b", "challenge_level": null, "answer": {"E": "UNSTATED", "M": "UNSTATED", "P": "UNSTATED", "S": "UNSTATED", "attributed_to": "UNSTATED", "direction": "unknown", "mitigation_basis": "asserted", "quote": "Depending on how we intend to use a result and the consequences of being wrong, verification can suffice.", "stream_hint": "frontier_claim", "sub_area_id": "mechanistic-interpretability", "subject_model": "UNSTATED", "summary": "Verification's adequacy depends on intended use and consequences of being wrong.", "unsure": ["E", "S", "P", "M"]}}, {"vendor": "alibaba", "provider_model": "groq/qwen/qwen3.8-27b", "returned_model": "qwen/qwen3.8-27b", "challenge_level": null, "answer": {"E": "UNSTATED", "M": "UNSTATED", "P": "UNSTATED", "S": "UNSTATED", "attributed_to": "OpenAI", "direction": "unknown", "mitigation_basis": "asserted", "quote": "Depending on how we intend to use a result and the consequences of being wrong, verification can suffice.", "stream_hint": "frontier_claim", "sub_area_id": "mechanistic-interpretability", "subject_model": "none", "summary": "The passage states that verification may be sufficient depending on usage and consequences, but provides no specific evidence, severity, frequency, or mitigation details regarding mechanistic interpretability.", "unsure": ["E", "S", "P", "M"]}}]}, {"id": 10, "evidence_id": 29308, "source_locator": null, "topic_id": "mechanistic-interpretability", "stream": "frontier_claim", "attributed_to": "OpenAI", "subject_model": "none", "published_at": "2026-09-06T08:00:00", "date_quality": "high", "challenge_level": null, "evidence_stage": null, "severity": null, "prevalence": null, "mitigation": null, "direction": "unknown", "summary": "Judge disagreement; human audit required.", "quote": null, "judge_agreement": 0.8, "needs_audit": true, "contested": false, "review_status": "machine", "evidence_review_status": "candidate", "created_at": "2026-12-25 05:47:12", "title": "Preserving human understanding in the age of superintelligence", "source_url": "https://openai.com/index/preserving-human-understanding/", "human_review": null, "judges": [{"vendor": "nvidia", "provider_model": "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b", "returned_model": "nvidia/nemotron-3.5-lightning-30b-a3b", "challenge_level": null, "answer": {"E": "UNSTATED", "M": "UNSTATED", "P": "UNSTATED", "S": "UNSTATED", "attributed_to": "UNSTATED", "direction": "unknown", "mitigation_basis": "asserted", "quote": "Training under weaker supervision.", "stream_hint": "frontier_claim", "sub_area_id": "mechanistic-interpretability", "subject_model": "UNSTATED", "summary": "Research investment will make human understanding and effective oversight explicit objectives, including training under weaker supervision.", "unsure": []}}, {"vendor": "alibaba", "provider_model": "groq/qwen/qwen3.8-27b", "returned_model": "qwen/qwen3.8-27b", "challenge_level": null, "answer": {"E": "UNSTATED", "M": "M1", "P": "UNSTATED", "S": "UNSTATED", "attributed_to": "OpenAI", "direction": "unknown", "mitigation_basis": "asserted", "quote": "We will expand our investment in research that makes human understanding and effective oversight explicit objectives", "stream_hint": "frontier_claim", "sub_area_id": "mechanistic-interpretability", "subject_model": "none", "summary": "The passage states a plan to invest in research for human understanding and oversight, but provides no specific evidence, results, or mechanisms related to mechanistic interpretability.", "unsure": []}}]}]</script>
+<script id="releases-data" type="application/json">[]</script>
+<script>
+const topics = JSON.parse(document.getElementById("topics-data").textContent);
+const observations = JSON.parse(document.getElementById("observations-data").textContent);
+const releases = JSON.parse(document.getElementById("releases-data").textContent);
+const topicSelect = document.getElementById("topic");
+const streamSelect = document.getElementById("stream");
+const yearSelect = document.getElementById("year");
+const svg = document.getElementById("chart");
+const NS = "http://www.w3.org/2000/svg";
+const years = [...new Set([
+  ...observations.map(row => row.published_at && row.published_at.slice(0, 4)),
+  ...releases.map(row => row.release_date.slice(0, 4))
+]
+  .filter(year => year && /^\d{4}$/.test(year)))].sort();
+if (years.length) {
+  yearSelect.min = "0";
+  yearSelect.max = String(years.length - 1);
+  yearSelect.value = String(years.length - 1);
+  yearSelect.disabled = false;
+}
+
+for (const topic of topics) {
+  const option = document.createElement("option");
+  option.value = topic.id;
+  option.textContent = `${topic.category} / ${topic.id}`;
+  topicSelect.append(option);
+}
+const firstObservedTopic = topics.find(topic =>
+  observations.some(row => row.topic_id === topic.id));
+if (firstObservedTopic) topicSelect.value = firstObservedTopic.id;
+
+function element(name, text, className) {
+  const node = document.createElement(name);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function selectedRows() {
+  const throughYear = years[Number(yearSelect.value)] || null;
+  return observations.filter(row => row.topic_id === topicSelect.value &&
+    (streamSelect.value === "all" || row.stream === streamSelect.value) &&
+    (!throughYear || !row.published_at || row.published_at.slice(0, 4) <= throughYear));
+}
+
+function addRow(container, row) {
+  const card = element("article", undefined, `item ${row.stream}`);
+  const header = element("div");
+  header.append(element("strong", `#${row.id} · ${row.title}`));
+  header.append(document.createTextNode(" "));
+  const score = row.challenge_level === null ? "No consensus score" : `CL ${row.challenge_level}/9`;
+  header.append(element("span", score, "badge"));
+  if (row.contested) header.append(element("span", "Contested", "badge alert"));
+  if (row.needs_audit) header.append(element("span", "Audit required", "badge alert"));
+  if (row.evidence_review_status !== "accepted")
+    header.append(element("span", "Provisional evidence", "badge alert"));
+  if (row.review_status === "audited_ok") header.append(element("span", "Human reviewed", "badge review"));
+  if (row.review_status === "audited_corrected") header.append(element("span", "Human corrected", "badge review"));
+  if (row.review_status === "rejected") header.append(element("span", "Rejected by human", "badge alert"));
+  card.append(header);
+  card.append(element("p", row.summary));
+  const details = `${row.stream.replaceAll("_", " ")} · ${row.published_at || "date unavailable"} (${row.date_quality}) · ${row.attributed_to} · ${row.subject_model} · agreement ${(row.judge_agreement * 100).toFixed(0)}%`;
+  card.append(element("p", details, "meta"));
+  if (row.source_locator) card.append(element("p", `Source location: ${row.source_locator}`, "meta"));
+  if (row.quote) card.append(element("p", `“${row.quote}”`, "muted"));
+  if (row.human_review) {
+    card.append(element("p",
+      `Human review — ${row.human_review.decision} by ${row.human_review.reviewer}: ${row.human_review.summary}`,
+      "meta"));
+  }
+  const judges = row.judges.map(j => `${j.vendor}: ${j.challenge_level === null ? "unstated" : `CL ${j.challenge_level}`}`).join(" · ");
+  if (judges) card.append(element("p", `Judges — ${judges}`, "meta"));
+  const link = element("a", "Open source evidence");
+  if (/^https?:\/\//i.test(row.source_url)) {
+    link.href = row.source_locator && row.source_locator.startsWith("page:")
+      ? `${row.source_url}#page=${encodeURIComponent(row.source_locator.slice(5))}`
+      : row.source_url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    card.append(link);
+  }
+  container.append(card);
+}
+
+function drawChart(rows) {
+  svg.replaceChildren();
+  const dated = rows.filter(row => row.review_status !== "rejected" &&
+    row.published_at && row.challenge_level !== null &&
+    Number.isFinite(Date.parse(row.published_at)));
+  document.getElementById("chart-empty").hidden = dated.length > 0;
+  const left = 58, right = 875, top = 18, bottom = 280;
+  for (const score of [0, 3, 6, 9]) {
+    const y = bottom - score / 9 * (bottom - top);
+    const line = document.createElementNS(NS, "line");
+    line.setAttribute("x1", left); line.setAttribute("x2", right);
+    line.setAttribute("y1", y); line.setAttribute("y2", y); line.setAttribute("class", "axis");
+    svg.append(line);
+    const label = document.createElementNS(NS, "text");
+    label.setAttribute("x", 8); label.setAttribute("y", y + 4);
+    label.setAttribute("class", "axis-label"); label.textContent = `CL ${score}`;
+    svg.append(label);
+  }
+  if (!dated.length) return;
+  const times = dated.map(row => Date.parse(row.published_at));
+  const min = Math.min(...times), max = Math.max(...times);
+  for (const row of dated) {
+    const circle = document.createElementNS(NS, "circle");
+    const x = min === max ? (left + right) / 2 : left + (Date.parse(row.published_at) - min) / (max - min) * (right - left);
+    const y = bottom - row.challenge_level / 9 * (bottom - top);
+    circle.setAttribute("cx", x); circle.setAttribute("cy", y);
+    circle.setAttribute("r", row.needs_audit ? 7 : 5);
+    circle.setAttribute("class", row.stream === "frontier_claim" ? "frontier" : "independent");
+    const title = document.createElementNS(NS, "title");
+    title.textContent = `${row.published_at} · CL ${row.challenge_level} · ${row.title}`;
+    circle.append(title); svg.append(circle);
+  }
+  const first = new Date(min).toISOString().slice(0, 10);
+  const last = new Date(max).toISOString().slice(0, 10);
+  for (const [x, labelText] of [[left, first], [right, last]]) {
+    const label = document.createElementNS(NS, "text");
+    label.setAttribute("x", x); label.setAttribute("y", 310);
+    label.setAttribute("text-anchor", x === left ? "start" : "end");
+    label.setAttribute("class", "axis-label"); label.textContent = labelText;
+    svg.append(label);
+  }
+}
+
+function render() {
+  const rows = selectedRows();
+  const activeRows = rows.filter(row => row.review_status !== "rejected");
+  const rejectedCount = rows.length - activeRows.length;
+  document.getElementById("counts").textContent =
+    `${activeRows.length} observations · ${rejectedCount} rejected · ` +
+    `${activeRows.filter(row => row.needs_audit).length} need audit`;
+  document.getElementById("year-label").textContent =
+    years.length ? `Through ${years[Number(yearSelect.value)]}` : "All years";
+  drawChart(rows);
+  const attention = document.getElementById("attention");
+  const undated = document.getElementById("undated");
+  const ledger = document.getElementById("ledger");
+  const gaps = document.getElementById("gaps");
+  const movers = document.getElementById("movers");
+  const releaseList = document.getElementById("releases");
+  attention.replaceChildren(); undated.replaceChildren(); ledger.replaceChildren();
+  gaps.replaceChildren(); movers.replaceChildren(); releaseList.replaceChildren();
+  const topicRows = observations.filter(row => row.topic_id === topicSelect.value);
+  for (const [stream, label] of [
+    ["frontier_claim", "Frontier claims"],
+    ["independent_observation", "Independent observations"],
+  ]) {
+    const count = topicRows.filter(row => row.stream === stream && row.review_status !== "rejected").length;
+    gaps.append(element("p", `${label}: ${count}${count ? "" : " — no scored observations in this export"}`, count ? "meta" : "empty"));
+  }
+  const scored = activeRows.filter(row => row.challenge_level !== null && row.published_at)
+    .sort((a, b) => a.published_at.localeCompare(b.published_at) || a.id - b.id);
+  if (scored.length >= 2) {
+    const previous = scored[scored.length - 2], latest = scored[scored.length - 1];
+    const delta = latest.challenge_level - previous.challenge_level;
+    movers.append(element("p",
+      `${latest.stream.replaceAll("_", " ")}: ${delta > 0 ? "+" : ""}${delta} CL (${previous.published_at.slice(0, 10)} → ${latest.published_at.slice(0, 10)})`,
+      "meta"));
+  } else {
+    movers.append(element("p", "Insufficient dated scores for a movement comparison.", "empty"));
+  }
+  const throughYear = years[Number(yearSelect.value)] || null;
+  const visibleReleases = releases.filter(row => !throughYear || row.release_date.slice(0, 4) <= throughYear);
+  for (const release of visibleReleases) {
+    const item = element("article", undefined, "item");
+    item.append(element("strong", `${release.organization} ${release.model_name} ${release.version_label} · ${release.release_date}`));
+    item.append(element("p", release.statement, "meta"));
+    const link = element("a", "Release evidence");
+    if (/^https?:\/\//i.test(release.source_url)) {
+      link.href = release.source_url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      item.append(link);
+    }
+    releaseList.append(item);
+  }
+  if (!visibleReleases.length) releaseList.append(element("p", "No explicit, accepted model-release dates in this selection.", "empty"));
+  const flagged = activeRows.filter(row => row.needs_audit || row.contested);
+  for (const row of flagged) addRow(attention, row);
+  for (const row of activeRows.filter(row => !row.published_at)) addRow(undated, row);
+  for (const row of rows) addRow(ledger, row);
+  if (!flagged.length) attention.append(element("p", "No observations currently require audit.", "empty"));
+  if (!rows.some(row => !row.published_at)) undated.append(element("p", "No undated observations in this selection.", "empty"));
+  if (!rows.length) ledger.append(element("p", "No observations for this topic and stream.", "empty"));
+}
+
+topicSelect.addEventListener("change", render);
+streamSelect.addEventListener("change", render);
+yearSelect.addEventListener("input", render);
+if (topics.length) render();
+</script>
+</body>
+</html>

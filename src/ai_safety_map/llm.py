@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+import threading
+import time
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -10,6 +12,44 @@ from urllib.request import Request, urlopen
 
 
 DEFAULT_PROVIDERS = Path("data/llm-providers.json")
+_RATE_LOCK = threading.Lock()
+_LAST_REQUEST_AT: dict[str, float] = {}
+
+
+def _wait_for_provider_slot(provider_name: str, requests_per_minute: int | float | None) -> None:
+    if requests_per_minute is None:
+        return
+    if (
+        isinstance(requests_per_minute, bool)
+        or not isinstance(requests_per_minute, (int, float))
+        or requests_per_minute <= 0
+    ):
+        raise ValueError(
+            f"LLM provider {provider_name!r} has an invalid requests_per_minute value."
+        )
+    interval = 60 / requests_per_minute
+    with _RATE_LOCK:
+        now = time.monotonic()
+        previous_request = _LAST_REQUEST_AT.get(provider_name)
+        next_request = (
+            now
+            if previous_request is None
+            else max(now, previous_request + interval)
+        )
+        _LAST_REQUEST_AT[provider_name] = next_request
+    delay = next_request - now
+    if delay > 0:
+        time.sleep(delay)
+
+
+def _retry_after_seconds(error: HTTPError, attempt: int) -> float:
+    retry_after = error.headers.get("Retry-After") if error.headers else None
+    if retry_after:
+        try:
+            return min(60.0, max(1.0, float(retry_after)))
+        except ValueError:
+            pass
+    return min(60.0, 2.0 ** (attempt + 1))
 
 
 def load_provider_config(path: Path = DEFAULT_PROVIDERS) -> dict[str, dict[str, Any]]:
@@ -131,12 +171,21 @@ def chat_completion(
             if env_names
             else f"LLM provider {provider_name!r} has no API key configured."
         )
+    max_tokens = provider.get("max_tokens", 4096)
+    if (
+        isinstance(max_tokens, bool)
+        or not isinstance(max_tokens, int)
+        or not 256 <= max_tokens <= 16384
+    ):
+        raise ValueError(
+            f"LLM provider {provider_name!r} has an invalid max_tokens value."
+        )
     request_body = json.dumps(
         {
             "model": model,
             "messages": messages,
             "temperature": 0,
-            "max_tokens": 4096,
+            "max_tokens": max_tokens,
             "stream": False,
         }
     ).encode("utf-8")
@@ -151,17 +200,35 @@ def chat_completion(
         },
         method="POST",
     )
-    try:
-        with urlopen(request, timeout=timeout) as response:
-            result = json.loads(response.read().decode("utf-8"))
-    except HTTPError as error:
+    result: Any = None
+    for attempt in range(3):
+        _wait_for_provider_slot(
+            provider_name,
+            provider.get("requests_per_minute"),
+        )
+        try:
+            with urlopen(request, timeout=timeout) as response:
+                result = json.loads(response.read().decode("utf-8"))
+            break
+        except HTTPError as error:
+            if error.code == 429 and attempt < 2:
+                time.sleep(_retry_after_seconds(error, attempt))
+                continue
+            raise RuntimeError(
+                f"LLM provider {provider_name!r} returned HTTP {error.code}."
+            ) from error
+        except (URLError, TimeoutError) as error:
+            raise RuntimeError(
+                f"LLM provider {provider_name!r} request failed: {error}"
+            ) from error
+        except (UnicodeDecodeError, json.JSONDecodeError) as error:
+            raise ValueError(
+                f"LLM provider {provider_name!r} returned invalid JSON."
+            ) from error
+    if result is None:
         raise RuntimeError(
-            f"LLM provider {provider_name!r} returned HTTP {error.code}."
-        ) from error
-    except (URLError, TimeoutError) as error:
-        raise RuntimeError(f"LLM provider {provider_name!r} request failed: {error}") from error
-    except (UnicodeDecodeError, json.JSONDecodeError) as error:
-        raise ValueError(f"LLM provider {provider_name!r} returned invalid JSON.") from error
+            f"LLM provider {provider_name!r} did not return a response."
+        )
     if not isinstance(result, dict):
         raise ValueError(f"LLM provider {provider_name!r} returned an invalid response.")
     choices = result.get("choices")
