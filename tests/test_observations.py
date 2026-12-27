@@ -455,6 +455,27 @@ class ObservationWorkflowTests(unittest.TestCase):
                 "SELECT status, attempts FROM observation_score_queue"
             ).fetchone()
             self.assertEqual(queue_row, ("failed", 1))
+            with patch(
+                "ai_safety_map.observations.judge_with_repair",
+                side_effect=[
+                    (judge_answer(), "nvidia/nemotron-3.5-super"),
+                    (judge_answer(), "openai/gpt-oss-120b"),
+                ],
+            ):
+                retried = score_pending_evidence(
+                    connection,
+                    limit=10,
+                    judge_specs=JUDGE_SPECS,
+                    providers_path=Path("unused-providers.json"),
+                    retry_failed=True,
+                    taxonomy_version=TAXONOMY_VERSION,
+                )
+            self.assertEqual(len(retried["scored"]), 1)
+            self.assertEqual(retried["failed"], [])
+            queue_row = connection.execute(
+                "SELECT status, attempts FROM observation_score_queue"
+            ).fetchone()
+            self.assertEqual(queue_row, ("scored", 2))
 
     def test_only_reviewed_corrections_can_be_promoted_into_versioned_examples(self) -> None:
         with connect(self.database) as connection:

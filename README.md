@@ -189,6 +189,11 @@ with `-Judge` and `-ScoringLimit`, or disable daily judging with
 ai-safety-map score-pending --limit 10 `
   --judge groq/qwen/qwen3.8-27b `
   --judge groq/openai/gpt-oss-120b
+
+# Requeue failed items once for a bounded retry pass.
+ai-safety-map score-pending --limit 10 --retry-failed `
+  --judge groq/qwen/qwen3.8-27b `
+  --judge groq/openai/gpt-oss-120b
 ```
 
 Candidate scores are provisional: observation review does not accept the
@@ -196,6 +201,8 @@ underlying evidence, and provisional observations are excluded from the public
 explorer/trend data until the separate evidence-review acceptance. Provider,
 validation, and rate-limit failures are reported; an incomplete judge pair is
 never persisted. Failed queue rows are retried only with `--retry-failed`.
+Use that flag once at the start of a retry pass; repeating it in every loop
+batch can requeue the same failures indefinitely.
 List provisional scores, including agreements that do not need an audit, with
 `ai-safety-map observation list --status provisional`.
 

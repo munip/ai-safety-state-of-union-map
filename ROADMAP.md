@@ -223,6 +223,14 @@ ended with `finish_reason=length`. Raising NVIDIA's cap to 16,384 allowed two
 of those items to complete, but did not resolve the quote-validation failure.
 This is not sufficient evidence to launch the full backfill.
 
+**Scoring queue run (2026-12-27):** the 1.2.0 queue processed 552 items: 140
+scored and 412 failed. Failure reasons were 307 verbatim-quote validation
+failures, 76 NVIDIA read timeouts, 27 other judge-schema validation failures,
+and two provider/output errors. These records remain failed, with no partial
+judge pair persisted. `score-pending --retry-failed` requeues failed records;
+the scoring loop retries that queue once on its first batch and then processes
+pending rows without requeuing newly failed ones.
+
 Remaining work:
 
 1. Expand the human-labeled set across topics, streams, and evidence stages;
