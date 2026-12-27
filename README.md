@@ -148,6 +148,12 @@ both individual scores and audit flags remain visible. Machine confidence
 remains null and uncalibrated. The rubric is `cl_v1` (0–9 plus null), distinct
 from the existing 1–5 reviewer-urgency scale.
 
+Judge quotes are matched to a contiguous sequence of source words and stored
+using the exact original passage excerpt; whitespace, capitalization, and
+punctuation differences are tolerated, but paraphrases or omitted words are
+not. Invalid enum errors report the allowed values to make failed calls easier
+to diagnose.
+
 The selected NIM judge pair for the current-evidence pilot is Nemotron
 (`nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b`) and Laguna
 (`nvidia/poolside/laguna-xs-2.1`). The pilot status, exact bounded commands,

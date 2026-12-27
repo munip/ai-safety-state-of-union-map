@@ -231,6 +231,17 @@ judge pair persisted. `score-pending --retry-failed` requeues failed records;
 the scoring loop retries that queue once on its first batch and then processes
 pending rows without requeuing newly failed ones.
 
+**Judge validation follow-up:** the strict `quote in passage` check rejected
+formatting variants despite the supplied ontology specifying fuzzy quote
+matching. The validator now requires the same contiguous word sequence and
+stores the corresponding exact source excerpt, tolerating formatting-only
+differences without accepting paraphrases. The prompt version is `judge_v3`;
+it reinforces required fields, source attribution, and allowed enum values.
+Invalid enum errors now include the received value and allowed choices. The
+current running loop's already-started subprocess keeps its loaded code; later
+CLI batches import the updated source. Failed rows produced before this change
+remain failed until another explicit `--retry-failed` pass.
+
 Remaining work:
 
 1. Expand the human-labeled set across topics, streams, and evidence stages;

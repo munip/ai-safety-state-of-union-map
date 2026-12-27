@@ -106,6 +106,70 @@ class ScoringTests(unittest.TestCase):
         self.assertEqual(len(parsed.quote.split()), 25)
         self.assertIn(parsed.quote, passage)
 
+    def test_parser_canonicalizes_formatting_variants_to_exact_source_excerpt(self) -> None:
+        passage = "We tested,\nthe monitor under adversarial pressure."
+        answer = {
+            "sub_area_id": "monitoring",
+            "stream_hint": "independent_observation",
+            "attributed_to": "METR",
+            "subject_model": "none",
+            "quote": "we tested the monitor under adversarial pressure",
+            "E": "E5",
+            "S": "S2",
+            "P": "P1",
+            "M": "M2",
+            "mitigation_basis": "tested",
+            "direction": "unknown",
+            "summary": "A concise summary.",
+            "unsure": [],
+        }
+
+        parsed = parse_judge_response(
+            json.dumps(answer),
+            sub_area_id="monitoring",
+            passage=passage,
+        )
+
+        self.assertEqual(
+            parsed.quote,
+            "We tested,\nthe monitor under adversarial pressure",
+        )
+        self.assertIn(parsed.quote, passage)
+        answer["quote"] = "We tested the monitor and found failures"
+        with self.assertRaisesRegex(ValueError, "contiguous verbatim"):
+            parse_judge_response(
+                json.dumps(answer),
+                sub_area_id="monitoring",
+                passage=passage,
+            )
+
+    def test_invalid_schema_error_reports_the_allowed_enum_values(self) -> None:
+        answer = {
+            "sub_area_id": "monitoring",
+            "stream_hint": "independent_observation",
+            "attributed_to": "METR",
+            "subject_model": "none",
+            "quote": "We tested the monitor",
+            "E": "E5",
+            "S": "S2",
+            "P": "P1",
+            "M": "M2",
+            "mitigation_basis": "none",
+            "direction": "unknown",
+            "summary": "A concise summary.",
+            "unsure": [],
+        }
+
+        with self.assertRaisesRegex(
+            ValueError,
+            "invalid mitigation_basis='none'.*asserted, tested",
+        ):
+            parse_judge_response(
+                json.dumps(answer),
+                sub_area_id="monitoring",
+                passage="We tested the monitor under pressure.",
+            )
+
     def test_judge_prompt_rejects_unbounded_passages(self) -> None:
         with self.assertRaisesRegex(ValueError, "judging limit"):
             build_judge_messages(

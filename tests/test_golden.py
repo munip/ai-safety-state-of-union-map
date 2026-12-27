@@ -111,7 +111,7 @@ class GoldenSetTests(unittest.TestCase):
                 example_set_version="v3",
             )
 
-        self.assertEqual(result["prompt_version"], "judge_v2")
+        self.assertEqual(result["prompt_version"], "judge_v3")
         self.assertEqual(result["example_set_version"], "v3")
         for call in judge.call_args_list:
             user_payload = json.loads(call.args[1][1]["content"])
